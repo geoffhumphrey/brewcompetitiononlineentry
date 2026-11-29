@@ -457,7 +457,7 @@ switch($section) {
 	break;
 
 	case "admin":
-		if ($action != "print") $header_output = $label_admin;
+		if ($action != "print") $header_output = "Administration";
 		else $header_output = h($_SESSION['contestName']);
 
 			switch($go) {
@@ -601,7 +601,8 @@ switch($section) {
 				case "evaluation":
 				if ($action == "add") $header_output .= ": Add a Scoresheet";
 				elseif  ($action == "edit")  $header_output .= ": Edit Scoresheet";
-				elseif ($action == "overview") $header_output .= ": Judging Overview";
+				elseif ($action == "overview") $header_output .= ": Judging Progress";
+				elseif ($action == "judge_view") $header_output .= ": Judge Evaluations";
 				else $header_output .= ": Entry Evaluations";
 				break;
 

@@ -631,7 +631,7 @@ if ($totalRows_log > 0) {
 	    $tbody_rows .= "<p><strong>".$label_brewer.": </strong>".$entry_brewer_display."</p>";
 	    $tbody_rows .= "<p><strong>".$label_paid.":</strong> ".yes_no($row_log['brewPaid'],$base_url)."</p>";
 	    $tbody_rows .= "<p><strong>".$label_received.":</strong> ".yes_no($row_log['brewReceived'],$base_url)."</p>";
-	    if (!empty($row_log['brewAdminNotes'])) $tbody_rows .= "<p><strong>".$label_admin." ".$label_notes.":</strong> ".$row_log['brewAdminNotes']."</p>";
+	    if (!empty($row_log['brewAdminNotes'])) $tbody_rows .= "<p><strong>Administration ".$label_notes.":</strong> ".$row_log['brewAdminNotes']."</p>";
 	    if (!empty($row_log['brewStaffNotes'])) $tbody_rows .= "<p><strong>".$label_staff." ".$label_notes.":</strong> ".$row_log['brewStaffNotes']."</p>";
 	    if (!empty($entry_dropoff_display)) $tbody_rows .= "<p><strong>".$label_drop_off.":</strong> ".$entry_dropoff_display."</p>";
 	    if (!empty($row_log['brewBoxNum'])) $tbody_rows .= "<p><strong>".$label_box."/".$label_location.":</strong> ".$row_log['brewBoxNum']."</p>";

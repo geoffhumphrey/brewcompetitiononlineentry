@@ -2301,6 +2301,12 @@ $label_computed_consensus = "Consenso Calculado";
 $label_other_judges_scores = "Notas de Outros Jurados";
 $evaluation_info_108 = "Esta é uma média calculada pelo sistema apenas para fins informativos - não substitui nem afeta a Nota de Consenso inserida manualmente pelos jurados.";
 $evaluation_info_109 = "Sua avaliação foi enviada.";
+$label_judge_score = "Pontuação do Jurado";
+$label_consensus = "Consenso";
+$label_select_a_judge = "Selecione um jurado...";
+$evaluation_info_110 = "Nenhuma avaliação eletrônica foi enviada ainda.";
+$evaluation_info_111 = "Selecione um jurado para ver suas avaliações enviadas.";
+$evaluation_info_112 = "O jurado selecionado não foi encontrado ou não possui avaliações eletrônicas.";
 
 
 /**

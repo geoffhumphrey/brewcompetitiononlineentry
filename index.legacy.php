@@ -139,6 +139,7 @@ include (SECTIONS.'alerts.sec.php');
                 if ($action == "default") include (EVALS.'dashboard.eval.php');
                 if (($action == "add") || ($action == "edit")) include (EVALS.'scoresheet.eval.php');
                 if (($action == "overview") && (session_pref_enabled('prefsEvalAdminTools', 1))) include (EVALS.'overview.eval.php');
+                if (($action == "judge_view") && (session_pref_enabled('prefsEvalAdminTools', 1))) include (EVALS.'judge_view.eval.php');
             }
 
             if ($_SESSION['userLevel'] == "0") {

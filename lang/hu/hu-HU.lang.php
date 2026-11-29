@@ -2295,6 +2295,12 @@ $label_computed_consensus = "Számított Konszenzus";
 $label_other_judges_scores = "Más Bírák Pontszámai";
 $evaluation_info_108 = "Ez egy, csak informatív célokat szolgáló, rendszer által számított átlag - nem helyettesíti és nem befolyásolja a bírák által manuálisan megadott Konszenzus Pontszámot.";
 $evaluation_info_109 = "Az értékelését elküldtük.";
+$label_judge_score = "Bíráló Pontszáma";
+$label_consensus = "Konszenzus";
+$label_select_a_judge = "Válasszon egy bírálót...";
+$evaluation_info_110 = "Még nem küldtek be elektronikus értékelést.";
+$evaluation_info_111 = "Válasszon egy bírálót a beküldött értékeléseinek megtekintéséhez.";
+$evaluation_info_112 = "A kiválasztott bíráló nem található, vagy nincs elektronikus értékelése.";
 
 
 /**

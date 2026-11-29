@@ -2234,6 +2234,12 @@ $label_computed_consensus = "Vypočítaný Konsenzus";
 $label_other_judges_scores = "Skóre Ostatních Rozhodčích";
 $evaluation_info_108 = "Toto je systémem vypočítaný průměr pouze pro informační účely - nenahrazuje ani neovlivňuje Konsenzuální Skóre, které rozhodčí zadávají manuálně.";
 $evaluation_info_109 = "Vaše hodnocení bylo odesláno.";
+$label_judge_score = "Skóre Rozhodčího";
+$label_consensus = "Konsenzus";
+$label_select_a_judge = "Vyberte rozhodčího...";
+$evaluation_info_110 = "Zatím nebylo odesláno žádné elektronické hodnocení.";
+$evaluation_info_111 = "Vyberte rozhodčího pro zobrazení jeho odeslaných hodnocení.";
+$evaluation_info_112 = "Vybraný rozhodčí nebyl nalezen nebo nemá žádná elektronická hodnocení.";
 
 
 /**

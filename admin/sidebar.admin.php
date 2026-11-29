@@ -133,11 +133,20 @@ if ($logged_in) {
 		
 		$admin_sidebar_body .= "<small><i class=\"fa fa-xs fa-circle text-success eval-update-indicator\"></i></small> ";
 		$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Total evaluations\"><span id=\"admin-dashboard-evaluation-count-total\">".get_evaluation_count('total')."</span></a> / <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Entries with evaluations\"><span id=\"admin-dashboard-evaluation-count\">".get_evaluation_count('unique')."</span></a>";
-		if (session_pref_enabled('prefsEvalAdminTools', 1)) {
-			$admin_sidebar_body .= " | <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=overview\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Overview snapshot of judging session data.\">Overview</a>";
-		}
+
 		$admin_sidebar_body .= "</span>";
 		$admin_sidebar_body .= "</div>";
+
+		if (session_pref_enabled('prefsEvalAdminTools', 1)) {
+			$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
+			$admin_sidebar_body .= "<strong>&nbsp;</strong>";
+			$admin_sidebar_body .= "<span class=\"pull-right\">";
+			$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=overview\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Overview snapshot of judging session data.\">Progress</a>";
+			$admin_sidebar_body .= " | ";
+			$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=judge_view\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Review all electronic evaluations submitted by a selected judge.\">Judge Evals</a>";
+			$admin_sidebar_body .= "</span>";
+			$admin_sidebar_body .= "</div>";
+		}
 
 	}
 

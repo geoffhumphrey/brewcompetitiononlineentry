@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Admin: Judging Overview
+ * Admin: Judging Progress
  * Session-scoped progress dashboard with per-table progress bars, issue
  * summaries, gated import, and AJAX refresh. Complements (never replaces)
  * the existing Admin: Entry Evaluations screen - every "View Details"/

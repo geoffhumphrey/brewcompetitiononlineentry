@@ -2313,6 +2313,12 @@ $label_computed_consensus = "Consenso Calculado";
 $label_other_judges_scores = "Puntuaciones de Otros Jueces";
 $evaluation_info_108 = "Este es un promedio calculado por el sistema solo con fines informativos - no reemplaza ni afecta la Puntuación de Consenso que los jueces ingresan manualmente.";
 $evaluation_info_109 = "Su evaluación ha sido enviada.";
+$label_judge_score = "Puntuación del Juez";
+$label_consensus = "Consenso";
+$label_select_a_judge = "Seleccione un juez...";
+$evaluation_info_110 = "Aún no se han enviado evaluaciones electrónicas.";
+$evaluation_info_111 = "Seleccione un juez para ver sus evaluaciones enviadas.";
+$evaluation_info_112 = "No se encontró el juez seleccionado o no tiene evaluaciones electrónicas.";
 
 
 /**

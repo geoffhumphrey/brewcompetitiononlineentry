@@ -6038,7 +6038,7 @@ if (!check_update("evalComputedConsensus", $prefix."evaluation")) {
 
 	$sql = sprintf("ALTER TABLE `%s` ADD `evalComputedConsensus` DECIMAL(4,1) NULL DEFAULT NULL COMMENT 'System-computed average of judges scores - informational only, never overwrites evalFinalScore.';", $prefix."evaluation");
 	$result = $db_conn->rawQuery($sql);
-	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added a system-computed consensus indicator for the new Judging Overview dashboard.</li>";
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added a system-computed consensus indicator for the new Judging Progress dashboard.</li>";
 	else {
 		$v3300_update .= "<li class=\"text-danger\">Evaluation computed-consensus column NOT added to the evaluation table.</li>";
 		$error_count++;
@@ -6050,7 +6050,7 @@ if (!check_update("prefsEvalAdminTools", $prefix."preferences")) {
 
 	$sql = sprintf("ALTER TABLE `%s` ADD `prefsEvalAdminTools` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Enable eval progress/tracker/judge-view admin tools.';", $prefix."preferences");
 	$result = $db_conn->rawQuery($sql);
-	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Judging Overview, Entrant Tracker, and Judge View admin tools preference.</li>";
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Judging Progress, Entrant Tracker, and Judge View admin tools preference.</li>";
 	else {
 		$v3300_update .= "<li class=\"text-danger\">Eval admin tools preference column NOT added to the preferences table.</li>";
 		$error_count++;

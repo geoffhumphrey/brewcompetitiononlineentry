@@ -2314,6 +2314,12 @@ $label_computed_consensus = "Consensus Calculé";
 $label_other_judges_scores = "Scores des Autres Juges";
 $evaluation_info_108 = "Ceci est une moyenne calculée par le système à titre informatif uniquement - elle ne remplace ni n'affecte le Score de Consensus saisi manuellement par les juges.";
 $evaluation_info_109 = "Votre évaluation a été soumise.";
+$label_judge_score = "Score du Juge";
+$label_consensus = "Consensus";
+$label_select_a_judge = "Sélectionnez un juge...";
+$evaluation_info_110 = "Aucune évaluation électronique n'a encore été soumise.";
+$evaluation_info_111 = "Sélectionnez un juge pour voir ses évaluations soumises.";
+$evaluation_info_112 = "Le juge sélectionné n'a pas été trouvé ou n'a aucune évaluation électronique.";
 
 
 /**

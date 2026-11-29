@@ -3,7 +3,7 @@
 /**
  * Module:      eval_overview_status.ajax.php
  * Description: 30-second poll JSON wrapper around get_eval_overview_tables(),
- *              feeding the Judging Overview admin page's live table-status
+ *              feeding the Judging Progress admin page's live table-status
  *              cards without a full page reload.
  */
 

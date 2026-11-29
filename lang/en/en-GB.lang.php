@@ -2298,6 +2298,12 @@ $label_computed_consensus = "Computed Consensus";
 $label_other_judges_scores = "Other Judges' Scores";
 $evaluation_info_108 = "This is a system-computed average for informational purposes only - it does not replace or affect the Consensus Score judges enter manually.";
 $evaluation_info_109 = "Your evaluation has been submitted.";
+$label_judge_score = "Judge Score";
+$label_consensus = "Consensus";
+$label_select_a_judge = "Select a judge...";
+$evaluation_info_110 = "No electronic evaluations have been submitted yet.";
+$evaluation_info_111 = "Select a judge to view their submitted evaluations.";
+$evaluation_info_112 = "The selected judge was not found or has no electronic evaluations.";
 
 
 /**
