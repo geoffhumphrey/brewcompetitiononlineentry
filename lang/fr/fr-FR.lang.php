@@ -1906,9 +1906,9 @@ $winners_text_007 = "Il n'y a pas d'entrées gagnantes à cette table.";
  */
 
 $label_entries_to_judge = "Entrées à juger";
-$evaluation_info_073 = "Si vous avez modifié ou ajouté un élément ou un commentaire dans cette fiche de notation, vos données peuvent être perdues si vous quittez cette page.";
-$evaluation_info_074 = "Si vous AVEZ apporté des modifications, fermez cette fenêtre, faites défiler jusqu'au bas de la fiche de notation et sélectionnez Soumettre l'évaluation.";
-$evaluation_info_075 = "Si vous N'AVEZ PAS apporté de modifications, sélectionnez le bouton bleu Tableau de bord du jugement ci-dessous.";
+$evaluation_info_073 = "Votre progression sur cette évaluation est enregistrée automatiquement. Quitter la page ne fera pas perdre votre travail.";
+$evaluation_info_074 = "Votre évaluation n'est pas finalisée jusqu'à ce que vous la soumettiez. Sélectionnez Soumettre l'évaluation en bas de la fiche de notation si vous avez terminé.";
+$evaluation_info_075 = "Si vous n'avez pas encore terminé et souhaitez quand même quitter la page, votre travail a été enregistré. Vous pourrez reprendre là où vous vous étiez arrêté en accédant à votre évaluation depuis le Tableau de bord du jugement.";
 $evaluation_info_076 = "Commentaire sur le malt, les houblons, les esters et autres arômes.";
 $evaluation_info_077 = "Commentaire sur la couleur, la limpidité et la tête (rétention, couleur et texture).";
 $evaluation_info_078 = "Commentaire sur le malt, les houblons, les caractéristiques de fermentation, l'équilibre, la finition/l'arrière-goût et d'autres caractéristiques de saveur.";
@@ -2305,6 +2305,15 @@ $label_bottles_cans_specified = "Bouteilles/Canettes Spécifiées";
 $label_specified = "Spécifié";
 $output_text_035 = "Les participations suivantes ont spécifié un nombre de bouteilles/canettes qui ne correspond pas à l'exigence de cette compétition.";
 $output_text_036 = "Aucune participation n'a spécifié un nombre de bouteilles/canettes différent de l'exigence de cette compétition.";
+$label_continue_evaluation = "Continuer l'évaluation";
+$label_draft_in_progress = "Brouillon en cours - pas encore soumis.";
+$evaluation_info_106 = "Vous avez une ou plusieurs évaluations enregistrées comme brouillons qui n'ont pas encore été soumises.";
+$evaluation_info_107 = "Utilisez le bouton Continuer l'évaluation pour terminer et soumettre les participations suivantes :";
+$label_waiting_for_judges = "En attente que d'autres juges soumettent leur évaluation...";
+$label_computed_consensus = "Consensus Calculé";
+$label_other_judges_scores = "Scores des Autres Juges";
+$evaluation_info_108 = "Ceci est une moyenne calculée par le système à titre informatif uniquement - elle ne remplace ni n'affecte le Score de Consensus saisi manuellement par les juges.";
+$evaluation_info_109 = "Votre évaluation a été soumise.";
 
 
 /**

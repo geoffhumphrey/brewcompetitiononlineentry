@@ -601,6 +601,7 @@ switch($section) {
 				case "evaluation":
 				if ($action == "add") $header_output .= ": Add a Scoresheet";
 				elseif  ($action == "edit")  $header_output .= ": Edit Scoresheet";
+				elseif ($action == "overview") $header_output .= ": Judging Overview";
 				else $header_output .= ": Entry Evaluations";
 				break;
 

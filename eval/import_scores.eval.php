@@ -17,7 +17,7 @@ if (($section == "admin") && (($go == "default") || ($go == "judging_tables"))) 
 <div class="bcoem-admin-element hidden-print">
   <?php if (($section == "admin") && ($go == "evaluation")) { ?>
     <div class="btn-group" role="group">
-        <a role="button" class="btn btn-default" href="<?php echo $base_url; ?>index.php?section=admin&amp;go=judging_scores"><span class="fa fa-chevron-circle-left"></span> Manage Scores</a>
+        <a role="button" class="btn btn-default" href="<?php echo $base_url; ?>index.php?section=admin&amp;go=judging_scores"><span class="fa fa-award"></span> Manage Scores</a>
         <button class="btn btn-default" data-toggle="modal" data-target="#eval-import-modal"><i class="fa fa-file-import"></i> Import Score Data</button>
         <a role="button" href="#" data-toggle="popover" title="Importing Judges' Score Data" data-content="<p>Judge evaluation scores <strong>are not official</strong> until an Administrator imports <strong>matching consensus scores entered by two or more judges</strong> into the scores database. Access Admin Dashboard > Scoring > Manage Scores to view, edit, and/or delete official consensus scores." data-trigger="hover" data-placement="auto" data-html="true" data-container="body" class="btn btn-default"><i class="fa fa-question-circle"></i></a>
     </div>
@@ -31,7 +31,7 @@ if (($section == "admin") && (($go == "default") || ($go == "judging_tables"))) 
     </div>
     <div class="row">
       <div class="col col-sm-12">
-        <div class="well small" id="score-import-status"></div>
+        <div class="well small" id="score-import-status" style="display:none;"></div>
       </div>
     </div>
 </div>
@@ -44,6 +44,7 @@ if (($section == "admin") && (($go == "default") || ($go == "judging_tables"))) 
         <h4 class="modal-title" id="eval-import-modal-label"><?php echo $label_please_note; ?></h4>
       </div>
       <div class="modal-body">
+        <p id="eval-import-modal-scope-wrap" style="display:none;"><strong>Scope:</strong> <span id="eval-import-modal-scope"></span></p>
         <p>Importing scores and/or places listed on <?php if (($section == "admin") && ($go == "evaluation")) echo "<strong>this screen</strong>"; else echo "the <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\">Admin > Scoring > <strong>Manage Entry Evaluations</strong> screen</a>"; ?> will <strong>NOT</strong> overwrite any scores and/or entry places already listed on <?php if (($section == "admin") && ($go == "judging_scores")) echo "<strong>this screen</strong>"; else echo "the <a href=\"".$base_url."index.php?section=admin&amp;go=judging_scores\">Admin > Scoring > <strong>Manage Scores</strong> screen</a>"; ?>.</p>
         <p>Therefore, it is suggested that all scores and places for applicable entries be finalized via <?php if (($section == "admin") && ($go == "evaluation")) echo "<strong>this screen</strong>"; else echo "the <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\">Admin > Scoring > <strong>Manage Entry Evaluations</strong> screen</a>"; ?> <strong>prior</strong> to importing.</p>
       </div>

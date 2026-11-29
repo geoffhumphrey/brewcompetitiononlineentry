@@ -129,7 +129,14 @@ if ($logged_in) {
 
 		$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
 		$admin_sidebar_body .= "<strong class=\"text-info me-1\">Evaluations</strong> <i id=\"icon-sync-evaluation-count-total\" class=\"fa fa-xs fa-sync fa-spin ms-1 hidden\"></i>";
-		$admin_sidebar_body .= "<span class=\"pull-right\"><small><i class=\"fa fa-xs fa-circle text-success eval-update-indicator\"></i></small> <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Total evaluations\"><span id=\"admin-dashboard-evaluation-count-total\">".get_evaluation_count('total')."</span></a> / <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Entries with evaluations\"><span id=\"admin-dashboard-evaluation-count\">".get_evaluation_count('unique')."</span></a></span>";
+		$admin_sidebar_body .= "<span class=\"pull-right\">";
+		
+		$admin_sidebar_body .= "<small><i class=\"fa fa-xs fa-circle text-success eval-update-indicator\"></i></small> ";
+		$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Total evaluations\"><span id=\"admin-dashboard-evaluation-count-total\">".get_evaluation_count('total')."</span></a> / <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Entries with evaluations\"><span id=\"admin-dashboard-evaluation-count\">".get_evaluation_count('unique')."</span></a>";
+		if (session_pref_enabled('prefsEvalAdminTools', 1)) {
+			$admin_sidebar_body .= " | <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=overview\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Overview snapshot of judging session data.\">Overview</a>";
+		}
+		$admin_sidebar_body .= "</span>";
 		$admin_sidebar_body .= "</div>";
 
 	}

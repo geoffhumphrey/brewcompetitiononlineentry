@@ -1895,9 +1895,9 @@ $winners_text_007 = "There are no winning entries at this table.";
  * ------------------------------------------
  */
 $label_entries_to_judge = "Entries to Judge";
-$evaluation_info_073 = "If you've changed or added any item or comment in this scoresheet, your data may be lost if you navigate away from this page.";
-$evaluation_info_074 = "If you HAVE made changes, close this dialog, scroll to the bottom of the scoresheet, and select Submit Evaluation.";
-$evaluation_info_075 = "If you HAVE NOT made any changes, select the blue Judging Dashboard button below.";
+$evaluation_info_073 = "Your progress on this evaluation is saved automatically. Navigating away won't lose your work.";
+$evaluation_info_074 = "Your evaluation isn't finalised until you submit it. Select Submit Evaluation at the bottom of the scoresheet if you're done.";
+$evaluation_info_075 = "If you're not finished yet, and still wish to navigate away, your work has been saved. You can pick up where you left off later by accessing your evaluation from the Judging Dashboard.";
 $evaluation_info_076 = "Comment on malt, hops, esters, and other aromatics.";
 $evaluation_info_077 = "Comment on colour, clarity, and head (retention, colour, and texture).";
 $evaluation_info_078 = "Comment on malt, hops, fermentation characteristics, balance, finish/aftertaste, and other flavour characteristics.";
@@ -2289,6 +2289,15 @@ $label_bottles_cans_specified = "Bottles/Cans Specified";
 $label_specified = "Specified";
 $output_text_035 = "The following entries specified a bottle/can count that doesn't match this competition's requirement.";
 $output_text_036 = "No entries specified a bottle/can count that differs from this competition's requirement.";
+$label_continue_evaluation = "Continue Evaluation";
+$label_draft_in_progress = "Draft in progress - not yet submitted.";
+$evaluation_info_106 = "You have one or more evaluations saved as drafts that haven't been submitted yet.";
+$evaluation_info_107 = "Use the Continue Evaluation button to finish and submit the following entries:";
+$label_waiting_for_judges = "Waiting for other judges to submit their evaluation...";
+$label_computed_consensus = "Computed Consensus";
+$label_other_judges_scores = "Other Judges' Scores";
+$evaluation_info_108 = "This is a system-computed average for informational purposes only - it does not replace or affect the Consensus Score judges enter manually.";
+$evaluation_info_109 = "Your evaluation has been submitted.";
 
 
 /**

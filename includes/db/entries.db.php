@@ -4,14 +4,20 @@ $totalRows_entry_count = total_paid_received("",0);
 
 if ($section == "list") {
 
+	// This file is require()d unconditionally on every page load (site/bootstrap.php),
+	// not just when a brewer is actually logged in - guard against user_id being unset
+	// (e.g. a guest/admin request where this "list" branch still runs) rather than
+	// letting it warn and fall through to a NULL param, which already matched nothing.
+	$entries_list_user_id = $_SESSION['user_id'] ?? null;
+
 	$query_log = "SELECT * FROM ".$brewing_db_table." WHERE brewBrewerID = ? ORDER BY brewCategorySort, brewSubCategory ASC";
-	$params_log = array($_SESSION['user_id']);
+	$params_log = array($entries_list_user_id);
 
 	$query_log_paid = "SELECT * FROM ".$brewing_db_table." WHERE brewBrewerID = ? AND NOT brewPaid='1'";
-	$params_log_paid = array($_SESSION['user_id']);
+	$params_log_paid = array($entries_list_user_id);
 
 	$query_log_confirmed = "SELECT * FROM ".$brewing_db_table." WHERE brewBrewerID = ? AND brewConfirmed='1'";
-	$params_log_confirmed = array($_SESSION['user_id']);
+	$params_log_confirmed = array($entries_list_user_id);
 
 	$db_conn->where("id", 1);
 	$row_contest_info = $db_conn->getOne($prefix."contest_info", "contestEntryFeePassword");

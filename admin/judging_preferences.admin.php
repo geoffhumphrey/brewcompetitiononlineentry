@@ -450,6 +450,20 @@ $(document).ready(function() {
         </div>
     </div>
 </div><!-- ./modal -->
+<div class="form-group">
+    <label for="prefsEvalAdminTools" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judging Overview Dashboard</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <div class="input-group">
+            <label class="radio-inline">
+                <input type="radio" name="prefsEvalAdminTools" value="1" id="prefsEvalAdminTools_1" <?php if ((isset($_SESSION['prefsEvalAdminTools'])) && ($_SESSION['prefsEvalAdminTools'] == "1")) echo "CHECKED"; ?> /> Enable
+            </label>
+            <label class="radio-inline">
+                <input type="radio" name="prefsEvalAdminTools" value="0" id="prefsEvalAdminTools_0" <?php if ((!isset($_SESSION['prefsEvalAdminTools'])) || ($_SESSION['prefsEvalAdminTools'] == "0")) echo "CHECKED"; ?> /> Disable
+            </label>
+        </div>
+        <span id="helpBlock" class="help-block">Adds a Judging Overview page (Admin &gt; Judging &gt; Overview) showing live per-table scoring progress, issue flags, and scoped score importing - a lightweight status board that complements, rather than replaces, the existing Manage Entry Evaluations screen.</span>
+    </div>
+</div>
 </section>
 <div class="form-group">
     <label for="jPrefsCapJudges" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judge Limit</label>

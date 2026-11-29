@@ -319,4 +319,73 @@ else {
 	$notes .= "<div style=\"margin-bottom:5px;\">".$evaluation_info_016."</div>";
 }
 
+// Admin-only: a draft (in-progress, not-yet-submitted) evaluation from any
+// judge for this entry - independent of $count_evals above, since a draft
+// can exist whether or not any OTHER judge has already submitted a real
+// evaluation. $draft_eids_admin is built once, globally, in dashboard.eval.php,
+// keyed by eid => array of draft rows (id, eid, evalJudgeInfo, evalUpdatedDate,
+// evalScoresheet).
+if (isset($draft_eids_admin[$row_entries['id']])) {
+
+	$notes .= "<div style=\"margin-bottom:5px;\" class=\"text-warning\"><i class=\"fa fa-pencil\"></i> ".count($draft_eids_admin[$row_entries['id']])." judge(s) have a draft evaluation in progress for this entry, not yet submitted.</div>";
+
+	foreach ($draft_eids_admin[$row_entries['id']] as $draft_row) {
+
+		// Same batched name lookup the real-evaluation loop above uses -
+		// keyed by uid, so it already covers any judge who could possibly
+		// have a draft here (they'd need to be an assigned judge to reach
+		// the scoresheet at all).
+		$draft_judge = $brewer_info_string_by_judge_id[$draft_row['evalJudgeInfo']] ?? "";
+		$draft_judge = explode("^",$draft_judge);
+		$draft_judge_name = trim($draft_judge[0]." ".$draft_judge[1]);
+
+		// Same action=edit flow a real evaluation's Edit icon uses, just
+		// pointed at the draft's own row id - loading by id doesn't care
+		// whether evalDraft is set, and submitting through this path already
+		// finalizes the row (sets evalDraft=0), same as eval/process.eval.php
+		// already does for any edit of a still-draft row.
+		$draft_edit_link = $base_url."index.php?section=evaluation&amp;go=scoresheet&amp;action=edit&amp;filter=".$tbl_id."&amp;bid=".$draft_row['evalJudgeInfo']."&amp;view=admin&amp;sort=".$draft_row['evalScoresheet']."&amp;id=".$draft_row['id'];
+		$draft_delete_link = $base_url."includes/process.inc.php?section=evaluation&amp;go=default&amp;filter=".$filter."&amp;dbTable=".$prefix."evaluation&amp;action=delete&amp;id=".$draft_row['id'];
+
+		$actions .= "<div style=\"margin-bottom:5px;\" class=\"row\">";
+		$actions .= "<div class=\"col col-lg-6 col-md-7 col-sm-12\">";
+		$actions .= $label_judge.": ".$draft_judge_name." <span class=\"text-warning\">(Draft)</span>";
+		$actions .= "<br><small><span class=\"text-muted\">Last saved: ".getTimeZoneDateTime($_SESSION['prefsTimeZone'], $draft_row['evalUpdatedDate'], $_SESSION['prefsDateFormat'], $_SESSION['prefsTimeFormat'], "short", "date-time")."</span></small>";
+		$actions .= "</div>";
+		$actions .= "<div class=\"col col-lg-6 col-md-5 col-sm-12\">";
+
+		// View/Print - disabled; there's no submitted scoresheet to generate yet.
+		$actions .= "<span class=\"text-muted\" style=\"cursor:not-allowed;\" data-tooltip=\"true\" title=\"This evaluation is still a draft - there's no submitted scoresheet to view yet.\"><span class=\"fa-stack\"><i class=\"fa fa-fw fa-square fa-stack-2x\"></i><i class=\"fa fa-stack-1x fa-file-text fa-inverse\"></i></span></span> ";
+		$actions .= "<span class=\"text-muted\" style=\"cursor:not-allowed;\" data-tooltip=\"true\" title=\"This evaluation is still a draft - there's nothing to print yet.\"><i class=\"fa fa-fw fa-lg fa-file-text\"></i></span> ";
+
+		// Edit - active, per above.
+		$actions .= "<a href=\"".$draft_edit_link."\" data-toggle=\"tooltip\" title=\"Continue/edit this draft evaluation for ".h($draft_judge_name).".\"><i class=\"fa fa-fw fa-lg fa-pencil\"></i></a> ";
+
+		// Reassign - disabled; reassigning a half-finished draft to a
+		// different entry isn't a supported flow.
+		if ($_SESSION['userLevel'] == 0) {
+			$actions .= "<span class=\"text-muted\" style=\"cursor:not-allowed;\" data-tooltip=\"true\" title=\"This evaluation is still a draft - reassignment isn't available until it's submitted.\"><i class=\"fa fa-fw fa-lg fa-exchange\"></i></span> ";
+		}
+
+		// Delete - active; a draft is just an evaluation row flagged
+		// evalDraft=1, so the same delete mechanism applies directly.
+		$actions .= "<a class=\"hide-loader\" href=\"".$draft_delete_link."\" data-toggle=\"tooltip\" title=\"Delete this draft evaluation for ".h($draft_judge_name).".\" data-confirm=\"Are you sure you want to delete this draft evaluation for ".h($draft_judge_name)."? This cannot be undone.\"><i class=\"fa fa-fw fa-lg fa-trash-o\"></i></a> ";
+
+		$actions .= "</div>";
+		$actions .= "</div>";
+
+	}
+
+	$draft_evals_admin_alert[] = array(
+		"table_id" => $tbl_id,
+		"table_name" => $tbl_num_disp." - ".$tbl_name_disp,
+		"id" => $row_entries['id'],
+		"brewJudgingNumber" => $number,
+		"brewCategorySort" => $row_entries['brewCategorySort'],
+		"brewSubCategory" => $row_entries['brewSubCategory'],
+		"brewStyle" => $row_entries['brewStyle']
+	);
+
+}
+
 ?>

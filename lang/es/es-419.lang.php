@@ -1899,9 +1899,9 @@ $winners_text_007 = "No hay entradas ganadoras en esta tabla.";
  */
 
 $label_entries_to_judge = "Entradas a Evaluar";
-$evaluation_info_073 = "Si has cambiado o añadido algún elemento o comentario en esta hoja de puntuación, tus datos pueden perderse si navegas lejos de esta página.";
-$evaluation_info_074 = "Si HAS realizado cambios, cierra este cuadro de diálogo, desplázate hacia la parte inferior de la hoja de puntuación y selecciona Enviar Evaluación.";
-$evaluation_info_075 = "Si NO HAS realizado ningún cambio, selecciona el botón azul Panel de Evaluación de Abajo.";
+$evaluation_info_073 = "Tu progreso en esta evaluación se guarda automáticamente. Salir de la página no hará que pierdas tu trabajo.";
+$evaluation_info_074 = "Tu evaluación no se finaliza hasta que la envíes. Selecciona Enviar Evaluación en la parte inferior de la hoja de puntuación si ya terminaste.";
+$evaluation_info_075 = "Si aún no has terminado y de todos modos deseas salir, tu trabajo ya se ha guardado. Puedes continuar más tarde accediendo a tu evaluación desde el Panel de Evaluación.";
 $evaluation_info_076 = "Comentario sobre malta, lúpulo, ésteres y otros aromáticos.";
 $evaluation_info_077 = "Comentario sobre color, claridad y espuma (retención, color y textura).";
 $evaluation_info_078 = "Comentario sobre malta, lúpulo, características de fermentación, equilibrio, final/sabor residual y otras características de sabor.";
@@ -2304,6 +2304,15 @@ $label_bottles_cans_specified = "Botellas/Latas Especificadas";
 $label_specified = "Especificado";
 $output_text_035 = "Las siguientes entradas especificaron una cantidad de botellas/latas que no coincide con el requisito de esta competencia.";
 $output_text_036 = "Ninguna entrada especificó una cantidad de botellas/latas diferente al requisito de esta competencia.";
+$label_continue_evaluation = "Continuar Evaluación";
+$label_draft_in_progress = "Borrador en progreso - aún no enviado.";
+$evaluation_info_106 = "Tiene una o más evaluaciones guardadas como borradores que aún no se han enviado.";
+$evaluation_info_107 = "Use el botón Continuar Evaluación para terminar y enviar las siguientes entradas:";
+$label_waiting_for_judges = "Esperando que otros jueces envíen su evaluación...";
+$label_computed_consensus = "Consenso Calculado";
+$label_other_judges_scores = "Puntuaciones de Otros Jueces";
+$evaluation_info_108 = "Este es un promedio calculado por el sistema solo con fines informativos - no reemplaza ni afecta la Puntuación de Consenso que los jueces ingresan manualmente.";
+$evaluation_info_109 = "Su evaluación ha sido enviada.";
 
 
 /**

@@ -1892,9 +1892,9 @@ $winners_text_007 = "Ennél az asztalnál nincsenek nyertes nevezések.";
  * ------------------------------------------
  */
 $label_entries_to_judge = "Bírálandó nevezések";
-$evaluation_info_073 = "Ha bármilyen elemet vagy megjegyzést módosított vagy hozzáadott ezen a pontozólapon, az adatai elveszhetnek, ha elhagyja ezt az oldalt.";
-$evaluation_info_074 = "Ha VÉGZETT módosításokat, zárja be ezt a párbeszédablakot, görgessen a pontozólap aljára, és válassza az Értékelés beküldése lehetőséget.";
-$evaluation_info_075 = "Ha NEM végzett módosításokat, válassza az alábbi kék Bírálói kezelőfelület gombot.";
+$evaluation_info_073 = "Az értékelés haladása automatikusan mentésre kerül. Az oldal elhagyása nem okoz adatvesztést.";
+$evaluation_info_074 = "Az értékelés nem véglegesül, amíg be nem küldi. Ha elkészült, válassza az Értékelés beküldése gombot a pontozólap alján.";
+$evaluation_info_075 = "Ha még nem készült el, de mégis el szeretné hagyni az oldalt, a munkája mentve lett. Később folytathatja ott, ahol abbahagyta, ha eléri az értékelését a Bírálói kezelőfelületről.";
 $evaluation_info_076 = "Adjon megjegyzést a malátáról, komlóról, észterekről és egyéb aromákról.";
 $evaluation_info_077 = "Adjon megjegyzést a színről, tisztaságról és habról (állékonyság, szín és textúra).";
 $evaluation_info_078 = "Adjon megjegyzést a malátáról, komlóról, erjesztési jellemzőkről, egyensúlyról, lezárásról/utóízről és egyéb ízjellemzőkről.";
@@ -2286,6 +2286,15 @@ $label_bottles_cans_specified = "Megadott Palack/Doboz";
 $label_specified = "Megadott";
 $output_text_035 = "Az alábbi nevezések olyan palack/doboz mennyiséget adtak meg, amely nem egyezik a verseny követelményével.";
 $output_text_036 = "Nincs olyan nevezés, amely a verseny követelményétől eltérő palack/doboz mennyiséget adott volna meg.";
+$label_continue_evaluation = "Értékelés folytatása";
+$label_draft_in_progress = "Vázlat folyamatban - még nincs elküldve.";
+$evaluation_info_106 = "Van legalább egy vázlatként mentett értékelése, amelyet még nem küldött el.";
+$evaluation_info_107 = "Használja az Értékelés folytatása gombot a következő nevezések befejezéséhez és elküldéséhez:";
+$label_waiting_for_judges = "Várakozás, hogy más bírák is elküldjék az értékelésüket...";
+$label_computed_consensus = "Számított Konszenzus";
+$label_other_judges_scores = "Más Bírák Pontszámai";
+$evaluation_info_108 = "Ez egy, csak informatív célokat szolgáló, rendszer által számított átlag - nem helyettesíti és nem befolyásolja a bírák által manuálisan megadott Konszenzus Pontszámot.";
+$evaluation_info_109 = "Az értékelését elküldtük.";
 
 
 /**

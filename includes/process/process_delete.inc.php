@@ -632,14 +632,24 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 	else {
 
 		if ($admin_superuser) {
-			
+
+			// Capture eid before the row is gone - a deleted evaluation's
+			// consensus still needs recomputing from whatever judges remain.
+			$deleted_eval_eid = 0;
+			if ($dbTable == $prefix."evaluation") {
+				$db_conn->where ('id', $id);
+				$row_deleted_eval = $db_conn->getOne($dbTable, "eid");
+				if (!empty($row_deleted_eval)) $deleted_eval_eid = $row_deleted_eval['eid'];
+			}
+
 			$db_conn->where ('id', $id);
 			$result = $db_conn->delete($dbTable);
 			if (!$result) {
 				$error_output[] = $db_conn->getLastError();
 				$errors = TRUE;
 			}
-		
+			elseif ($deleted_eval_eid > 0) recompute_eval_computed_consensus($deleted_eval_eid);
+
 		}
 
 	}

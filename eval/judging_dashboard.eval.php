@@ -18,19 +18,35 @@ if ((!isset($_SESSION['loginUsername'])) || ((isset($_SESSION['loginUsername']))
 */
 
 $user_submitted_eval = user_submitted_eval($_SESSION['user_id'],$row_entries['id']);
+$user_eval_draft = (!$admin) ? user_eval_draft($_SESSION['user_id'],$row_entries['id']) : "";
 if ((!empty($score_entry_data[3])) || (!empty($score_entry_data[4]))) $score_previous = TRUE;
 elseif (is_array($user_submitted_eval)) $score_previous = TRUE;
 
 if (TESTING) {
 
-	$db_conn->where ("brewStyleGroup", $row_entries['brewCategorySort']);
-	$db_conn->where ("brewStyleNum", $row_entries['brewSubCategory']);
-	if ($_SESSION['prefsStyleSet'] == "BJCP2025") $db_conn->where ("brewStyleVersion = ? OR brewStyleVersion = ?", array("BJCP2025","BJCP2021"));
-	elseif ($_SESSION['prefsStyleSet'] == "BJCP2026") $db_conn->where ("brewStyleVersion = ? OR brewStyleVersion = ? OR brewStyleVersion = ?", array("BJCP2026","BJCP2025","BJCP2021"));
-	elseif ($_SESSION['prefsStyleSet'] == "AABC2025") $db_conn->where ("brewStyleVersion = ? OR brewStyleVersion = ?", array("AABC2025","AABC2022"));
-	else $db_conn->where ("brewStyleVersion", $_SESSION['prefsStyleSet']);
+	// Resolve the entry's real style row the same way eval_scoresheet.pub.php
+	// does (brewCategorySort's leading letter picks the BJCP2025/BJCP2026
+	// cider/mead exception, else falls back to the current style set) rather
+	// than OR-ing several version strings together - the broad OR let a
+	// legacy numeric category/subcategory shared between a Beer style in one
+	// version and a Mead/Cider style in another match the wrong row (wrong
+	// brewStyleType), which is why Checklist was showing up for Mead/Cider.
+	if ($_SESSION['prefsStyleSet'] == "BJCP2025") {
+		$first_character = mb_substr($row_entries['brewCategorySort'], 0, 1);
+		if ($first_character == "C") $chosen_style_set = "BJCP2025";
+		else $chosen_style_set = "BJCP2021";
+	}
+	elseif ($_SESSION['prefsStyleSet'] == "BJCP2026") {
+		$first_character = mb_substr($row_entries['brewCategorySort'], 0, 1);
+		if ($first_character == "M") $chosen_style_set = "BJCP2026";
+		elseif ($first_character == "C") $chosen_style_set = "BJCP2025";
+		else $chosen_style_set = "BJCP2021";
+	}
+	else $chosen_style_set = $_SESSION['prefsStyleSet'];
+
+	$db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entries['brewCategorySort'], $row_entries['brewSubCategory']));
 	$row_style = $db_conn->getOne ($prefix."styles", null, "brewStyleType");
-	
+
 	$add_link_full = $base_url."index.php?section=evaluation&amp;go=scoresheet&amp;action=add&amp;filter=".$tbl_id."&amp;sort=1&amp;id=".$row_entries['id'];
 	$add_link_checklist = $base_url."index.php?section=evaluation&amp;go=scoresheet&amp;action=add&amp;filter=".$tbl_id."&amp;sort=2&amp;id=".$row_entries['id'];
 	$add_link_structured = $base_url."index.php?section=evaluation&amp;go=scoresheet&amp;action=add&amp;filter=".$tbl_id."&amp;sort=3&amp;id=".$row_entries['id'];
@@ -120,9 +136,26 @@ if ($score_previous) {
 		$scored_by_user = TRUE;
 		$add_disabled = FALSE;
 		$user_flight_scored_entries_count += 1;
-		$score = $user_submitted_eval['evalAromaScore'] + $user_submitted_eval['evalAppearanceScore'] + $user_submitted_eval['evalFlavorScore'] + $user_submitted_eval['evalMouthfeelScore'] + $user_submitted_eval['evalOverallScore']; 
+		$score = $user_submitted_eval['evalAromaScore'] + $user_submitted_eval['evalAppearanceScore'] + $user_submitted_eval['evalFlavorScore'] + $user_submitted_eval['evalMouthfeelScore'] + $user_submitted_eval['evalOverallScore'];
 	}
-	
+
+}
+
+// A draft only counts as "in progress" if the judge hasn't actually
+// submitted a real evaluation for this entry yet (reuse-on-submit means
+// both should never coexist, but $scored_by_user is the authoritative check).
+$continuing_draft = ((!$admin) && (is_array($user_eval_draft)) && (!$scored_by_user));
+
+if ($continuing_draft) {
+	$judge_draft_evals[] = array(
+		"table_id" => $tbl_id,
+		"table_name" => $tbl_num_disp." - ".$tbl_name_disp,
+		"id" => $row_entries['id'],
+		"brewJudgingNumber" => $number,
+		"brewCategorySort" => $row_entries['brewCategorySort'],
+		"brewSubCategory" => $row_entries['brewSubCategory'],
+		"brewStyle" => $row_entries['brewStyle']
+	);
 }
 
 // Mini BOS
@@ -352,8 +385,17 @@ else {
 
 		else {
 
-			if (TESTING) {
-						
+			if ($continuing_draft) {
+				// A draft already picked its scoresheet type when it was
+				// started - even in TESTING mode, re-entering through the
+				// type-choosing accordion below would risk starting a second,
+				// differently-typed draft instead of resuming this one, so the
+				// Continue button always takes priority over the accordion.
+				$actions .= "<a style=\"margin-bottom:5px;\" class=\"btn btn-block btn-sm btn-warning\" href=\"".$add_link."\">".$label_continue_evaluation."</a>";
+			}
+
+			elseif (TESTING) {
+
 				$actions .= "<a class=\"btn btn-block btn-sm btn-primary\" role=\"button\" href=\"#add-choose-".$row_entries['id']."\" data-toggle=\"collapse\" aria-expanded=\"false\" aria-controls=\"add-choose-".$row_entries['id']."\">".$label_add."</a>";
 				$actions .= "<div class=\"collapse\" id=\"add-choose-".$row_entries['id']."\">";
 				$actions .= "<p style=\"margin-top: 3px;\"><small>Choose a scoresheet (demo mode only - Admins choose the official scoresheet for the competition):</small></p>";
@@ -398,6 +440,8 @@ else {
 			else $actions .= "<a onclick=\"localStorage.clear();\" style=\"margin-bottom:5px;\" class=\"btn btn-block btn-sm btn-primary\" href=\"".$add_link."\">".$label_add."</a>";
 
 		}
+
+		if ($continuing_draft) $notes .= "<div style=\"margin-bottom:5px;\" class=\"text-warning\"><i class=\"fa fa-pencil\"></i> ".$label_draft_in_progress."</div>";
 
 		if (!$queued) $notes .= $evaluation_info_010;
 		

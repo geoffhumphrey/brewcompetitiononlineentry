@@ -62,6 +62,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 		$data = array(
 			'prefsEval' => sterilize($_POST['prefsEval']),
 			'prefsDisplaySpecial' => sterilize($_POST['prefsDisplaySpecial']),
+			'prefsEvalAdminTools' => (isset($_POST['prefsEvalAdminTools'])) ? sterilize($_POST['prefsEvalAdminTools']) : 0,
 		);
 		$db_conn->where ('id', 1);
 		$result = $db_conn->update ($update_table, $data);

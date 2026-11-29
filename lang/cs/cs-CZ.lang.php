@@ -1822,9 +1822,9 @@ $winners_text_007 = "U tohoto stolu nejsou žádné vítězné vzorky.";
  */
 
 $label_entries_to_judge = "Vzorky k posouzení";
-$evaluation_info_073 = "Pokud jste v tomto výsledkovém listu změnili nebo přidali nějakou položku nebo komentář, mohou být vaše údaje ztraceny, pokud odejdete z této stránky.";
-$evaluation_info_074 = "Pokud jste provedli změny, zavřete toto dialogové okno, přejděte na konec výsledkové listiny a vyberte možnost Odeslat hodnocení.";
-$evaluation_info_075 = "Pokud jste neprovedli žádné změny, zvolte níže tlačítko Přehled hodnocení.";
+$evaluation_info_073 = "Váš postup v tomto hodnocení se ukládá automaticky. Odejitím ze stránky o svou práci nepřijdete.";
+$evaluation_info_074 = "Vaše hodnocení není dokončeno, dokud ho neodešlete. Pokud jste hotovi, vyberte Odeslat hodnocení ve spodní části výsledkové listiny.";
+$evaluation_info_075 = "Pokud jste ještě neskončili a přesto chcete odejít ze stránky, vaše práce byla uložena. Později můžete pokračovat tam, kde jste skončili, otevřením svého hodnocení z Přehledu hodnocení.";
 $evaluation_info_076 = "Komentář ke sladu, chmelu, esterům a dalším aromatickým látkám.";
 $evaluation_info_077 = "Komentář k barvě, průzračnosti a pěně (retenci, barvě a struktuře).";
 $evaluation_info_078 = "Komentář ke sladu, chmelu, kvasným vlastnostem, vyváženosti, dochuti a dalším chuťovým vlastnostem.";
@@ -2225,6 +2225,15 @@ $label_bottles_cans_specified = "Uvedené Lahve/Plechovky";
 $label_specified = "Uvedeno";
 $output_text_035 = "Následující přihlášky uvedly počet lahví/plechovek, který neodpovídá požadavku této soutěže.";
 $output_text_036 = "Žádná přihláška neuvedla počet lahví/plechovek odlišný od požadavku této soutěže.";
+$label_continue_evaluation = "Pokračovat v hodnocení";
+$label_draft_in_progress = "Koncept rozpracován - ještě neodesláno.";
+$evaluation_info_106 = "Máte jedno nebo více hodnocení uložených jako koncept, která ještě nebyla odeslána.";
+$evaluation_info_107 = "Pomocí tlačítka Pokračovat v hodnocení dokončíte a odešlete následující přihlášky:";
+$label_waiting_for_judges = "Čeká se, až ostatní rozhodčí odešlou své hodnocení...";
+$label_computed_consensus = "Vypočítaný Konsenzus";
+$label_other_judges_scores = "Skóre Ostatních Rozhodčích";
+$evaluation_info_108 = "Toto je systémem vypočítaný průměr pouze pro informační účely - nenahrazuje ani neovlivňuje Konsenzuální Skóre, které rozhodčí zadávají manuálně.";
+$evaluation_info_109 = "Vaše hodnocení bylo odesláno.";
 
 
 /**

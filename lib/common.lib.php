@@ -2885,7 +2885,12 @@ function get_bjcp_entry_count($filter = "default") {
 function get_evaluation_count($method,$table_id="default") {
 
 	require(CONFIG.'config.php');
+	require_once(LIB.'update.lib.php');
 	$db_conn = new MysqliDb($connection);
+
+	// Drafts (in-progress autosaves, never finalized) are not evaluations yet -
+	// exclude them from every count this function returns.
+	if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
 
 	if ($method == "total") $row = $db_conn->getOne($prefix."evaluation", "COUNT(*) as 'count'");
 
@@ -4906,10 +4911,17 @@ function entry_flight_assignment($eid,$table_id) {
 	return $row_flight_assign['flightNumber'];
 }
 
-function flight_count_info($eid,$method) {
+function flight_count_info($eid,$method,$judge_id = null) {
 
 	require(CONFIG.'config.php');
 	$db_conn = new MysqliDb($connection);
+
+	// Defaults to the logged-in user for backward compatibility, but the
+	// caller should always pass the judge actually filling out the
+	// scoresheet - when an admin is adding/editing on a judge's behalf,
+	// $_SESSION['user_id'] is the ADMIN, not that judge, and using it here
+	// would count the admin's own (near-zero) progress instead.
+	if ($judge_id === null) $judge_id = $_SESSION['user_id'];
 
 	// Get the flight where entry is assigned
 	$r = array(
@@ -4917,51 +4929,54 @@ function flight_count_info($eid,$method) {
 		"total_flight_evals" => 0
 	);
 
+	if ($method != 0) return $r;
+
 	$db_conn->where('flightEntryID', $eid);
 	$db_conn->orderBy('id', 'DESC');
-	$row_flight_assign = $db_conn->getOne($prefix."judging_flights", "flightNumber,flightTable");
+	$row_flight_assign = $db_conn->getOne($prefix."judging_flights", "flightTable,flightRound");
 
-	if (($method == 0) && (!empty($row_flight_assign))) {
+	if (empty($row_flight_assign)) return $r;
 
-		// Get count of entries in that flight
-		$db_conn->where('flightTable', $row_flight_assign['flightTable']);
-		$db_conn->where('flightNumber', $row_flight_assign['flightNumber']);
-		$rows_flight_info = $db_conn->get($prefix."judging_flights", null, "id,flightEntryID");
-		$totalRows_flight_info = $db_conn->count;
-		//$totalRows_flight_info = 0;
+	// Queued mode works the whole table as one continuous queue (no
+	// meaningful round subdivision for this purpose), so the suggested
+	// position is bounded by every entry at the table; non-queued mode
+	// assigns a judge to one specific Round, so it's bounded to just that
+	// round's entries instead - otherwise the count could (and did) run
+	// higher than the entries the judge is actually working through.
+	$queued = ((isset($_SESSION['jPrefsQueued'])) && ($_SESSION['jPrefsQueued'] == "Y"));
 
-		// Get eids of ALL entries in that flight
+	$db_conn->where('flightTable', $row_flight_assign['flightTable']);
+	if (!$queued) $db_conn->where('flightRound', $row_flight_assign['flightRound']);
+	$rows_flight_entries = $db_conn->get($prefix."judging_flights", null, "DISTINCT flightEntryID");
 
-		$flight_entry_ids = array();
-		$flight_evals = 0;
-
-		if ($totalRows_flight_info > 0) {
-			foreach ($rows_flight_info as $row_flight_info) {
-				$flight_entry_ids[] = $row_flight_info['flightEntryID'];
-			}
-		}
-
-		foreach ($flight_entry_ids as $eid) {
-			$db_conn->where('evalTable', $row_flight_assign['flightTable']);
-			$rows_flight_evals = $db_conn->get($prefix."evaluation", null, "DISTINCT eid");
-			$totalRows_flight_evals = $db_conn->count;
-			$flight_evals =+ $totalRows_flight_evals;
-		}
-
-		$r = array(
-			"total_flight_entries" => $totalRows_flight_info,
-			"total_flight_evals" => $flight_evals
-		);
-		
+	$flight_entry_ids = array();
+	foreach ($rows_flight_entries as $row_flight_entry) {
+		$flight_entry_ids[] = $row_flight_entry['flightEntryID'];
 	}
-	
+
+	$total_flight_evals = 0;
+	if (!empty($flight_entry_ids)) {
+		$placeholders = implode(",", array_fill(0, count($flight_entry_ids), "?"));
+		$params = $flight_entry_ids;
+		$params[] = $judge_id;
+		$query = "SELECT COUNT(DISTINCT eid) AS count FROM ".$prefix."evaluation WHERE eid IN (".$placeholders.") AND evalJudgeInfo=?".eval_draft_filter_clause(TRUE);
+		$row_evals = $db_conn->rawQueryOne($query, $params);
+		if (!empty($row_evals)) $total_flight_evals = (int)$row_evals['count'];
+	}
+
+	$r = array(
+		"total_flight_entries" => count($flight_entry_ids),
+		"total_flight_evals" => $total_flight_evals
+	);
+
 	return $r;
-	
+
 }
 
 function user_submitted_eval($uid,$eid) {
 
 	require(CONFIG.'config.php');
+	require_once(LIB.'update.lib.php');
 	$db_conn = new MysqliDb($connection);
 
 	$eval_columns = "id, evalScoresheet, evalAromaScore, evalAppearanceScore, evalFlavorScore, evalMouthfeelScore, evalOverallScore, evalFinalScore, evalTable, evalMiniBOS";
@@ -4970,10 +4985,40 @@ function user_submitted_eval($uid,$eid) {
 		$db_conn->where('evalJudgeInfo', $uid);
 		$db_conn->where('eid', $eid);
 	}
+	// A draft (in-progress autosave, never finalized by the judge) is not a
+	// submitted evaluation - exclude it so every caller's "has this judge
+	// scored this entry" check stays correct without needing to know about evalDraft.
+	if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
 	$row_eval_sub = $db_conn->getOne($prefix."evaluation", $eval_columns);
 	$totalRows_eval_sub = $db_conn->count;
 
 	if ($totalRows_eval_sub > 0) return $row_eval_sub;
+	else return "";
+
+}
+
+/**
+ * Returns the current judge's own in-progress autosave draft for an entry
+ * (if any), so the dashboard can distinguish "started but not yet submitted"
+ * from "never started" - user_submitted_eval() deliberately excludes drafts,
+ * so this is the only place that still looks for one.
+ */
+function user_eval_draft($uid,$eid) {
+
+	require(CONFIG.'config.php');
+	require_once(LIB.'update.lib.php');
+
+	if (!check_update("evalDraft", $prefix."evaluation")) return "";
+
+	$db_conn = new MysqliDb($connection);
+	$db_conn->where('evalJudgeInfo', $uid);
+	$db_conn->where('eid', $eid);
+	$db_conn->where('evalDraft', '1');
+	$db_conn->orderBy('id', 'DESC');
+	$row_eval_draft = $db_conn->getOne($prefix."evaluation", "id, evalScoresheet, evalUpdatedDate");
+	$totalRows_eval_draft = $db_conn->count;
+
+	if ($totalRows_eval_draft > 0) return $row_eval_draft;
 	else return "";
 
 }
@@ -5001,6 +5046,11 @@ function eval_exits($eid="default",$method="default",$dbTable) {
 
 			else {
 
+				// evalDraft rows (in-progress autosaves, never finalized by the judge) must
+				// never leak into these comparison sets - a judge still mid-scoring would
+				// otherwise show up as "another judge's score" on someone else's scoresheet.
+				if ((isset($row_eval_exists['evalDraft'])) && ($row_eval_exists['evalDraft'] == 1)) continue;
+
 				if ($method == "judge_scores") {
 					$eval_score = $row_eval_exists['evalAromaScore'] + $row_eval_exists['evalAppearanceScore'] + $row_eval_exists['evalFlavorScore'] + $row_eval_exists['evalMouthfeelScore'] + $row_eval_exists['evalOverallScore'];
 					$evals[] = (string)$eval_score;
@@ -5020,6 +5070,147 @@ function eval_exits($eid="default",$method="default",$dbTable) {
 	}
 
 	return $evals;
+
+}
+
+/**
+ * Returns a SQL fragment excluding in-progress autosave drafts (evalDraft=1)
+ * from an evaluation-table query - every query against real/finalized scoring
+ * data should apply this. Degrades to an empty string if the evalDraft column
+ * hasn't been migrated onto this install yet, so callers stay safe mid-upgrade.
+ *
+ * @param bool $prepend_and TRUE returns " AND (...)" to append to an existing
+ *   WHERE; FALSE (default) returns a standalone " WHERE (...)".
+ */
+function eval_draft_filter_clause($prepend_and = FALSE) {
+
+	require(CONFIG.'config.php');
+	require_once(LIB.'update.lib.php');
+
+	if (!check_update("evalDraft", $prefix."evaluation")) return "";
+
+	if ($prepend_and) return " AND (evalDraft <> '1' OR evalDraft IS NULL)";
+	return " WHERE (evalDraft <> '1' OR evalDraft IS NULL)";
+
+}
+
+/**
+ * Averages the five criterion scores across every non-draft evaluation for an
+ * entry, rounds to the nearest 0.5, and writes it into the NEW, informational
+ * evalComputedConsensus column on every one of those rows.
+ *
+ * Deliberately does NOT touch evalFinalScore ("Assigned Score") - that field
+ * is manually entered by each judge on the scoresheet (with its own existing
+ * mismatch-warning UI via eval_exits()) and must never be silently overwritten.
+ * This is a separate, additive signal for the Judging Overview/Entrant Tracker
+ * dashboards only, kept intentionally easy to remove later if it's not useful
+ * in practice.
+ *
+ * No-ops (returns FALSE) if the entry has zero non-draft evaluations.
+ */
+function recompute_eval_computed_consensus($eid) {
+
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	$eid = (int)$eid;
+
+	$query_evals = "SELECT evalAromaScore, evalAppearanceScore, evalFlavorScore, evalMouthfeelScore, evalOverallScore FROM ".$prefix."evaluation WHERE eid=?".eval_draft_filter_clause(TRUE);
+	$rows_evals = $db_conn->rawQuery($query_evals, array($eid));
+	$totalRows_evals = count($rows_evals);
+
+	if ($totalRows_evals == 0) return FALSE;
+
+	$total = 0;
+	foreach ($rows_evals as $row_evals) {
+		$total += ((int)$row_evals['evalAromaScore'] + (int)$row_evals['evalAppearanceScore'] + (int)$row_evals['evalFlavorScore'] + (int)$row_evals['evalMouthfeelScore'] + (int)$row_evals['evalOverallScore']);
+	}
+
+	$consensus = round(($total / $totalRows_evals) * 2) / 2; // nearest 0.5
+
+	$query_update = "UPDATE ".$prefix."evaluation SET evalComputedConsensus=? WHERE eid=?".eval_draft_filter_clause(TRUE);
+	$db_conn->rawQuery($query_update, array($consensus, $eid));
+
+	return $consensus;
+
+}
+
+/**
+ * Can $uid (at $user_level) view the evaluation(s) for entry $eid?
+ *
+ * Admin/organizer (userLevel<=1) is always allowed. Otherwise TRUE if any of:
+ *  - $allow_entry_owner and $uid owns the entry, AND (if
+ *    $require_scores_release_for_owner) scores/winners are actually released yet.
+ *  - $uid is a judge who has already authored an evaluation for this entry.
+ *  - $uid is a judge currently assigned to the entry's table (via
+ *    judging_flights, falling back to an existing eval row's evalTable if the
+ *    flight assignment can't be found).
+ *
+ * $archive_suffix lets this run against an archived competition's cloned
+ * brewing/evaluation tables (e.g. "_2024") - no current caller passes one,
+ * but it's here so archived-competition viewers aren't a special case later.
+ */
+function can_view_entry_evaluation($eid, $uid, $user_level, $allow_entry_owner = TRUE, $require_scores_release_for_owner = TRUE, $archive_suffix = "") {
+
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	if ((int)$user_level <= 1) return TRUE;
+
+	$uid = (int)$uid;
+	$eid = (int)$eid;
+	if (($uid <= 0) || ($eid <= 0)) return FALSE;
+
+	$brewing_table = $prefix."brewing".$archive_suffix;
+	$evaluation_table = $prefix."evaluation".$archive_suffix;
+
+	$row_entry = $db_conn->rawQueryOne("SELECT brewBrewerID FROM ".$brewing_table." WHERE id=?", array($eid));
+	if (empty($row_entry)) return FALSE;
+
+	if (($allow_entry_owner) && ((int)$row_entry['brewBrewerID'] == $uid)) {
+
+		if (!$require_scores_release_for_owner) return TRUE;
+
+		$scores_released = FALSE;
+		if ((isset($_SESSION['prefsDisplayScores'])) && ($_SESSION['prefsDisplayScores'] == "Y")) $scores_released = TRUE;
+		if ((isset($_SESSION['prefsDisplayWinners'])) && ($_SESSION['prefsDisplayWinners'] == "Y") && (judging_winner_display($_SESSION['prefsWinnerDelay']))) $scores_released = TRUE;
+
+		if ($scores_released) return TRUE;
+
+	}
+
+	// Judge who already authored an evaluation for this entry.
+	$row_author = $db_conn->rawQueryOne("SELECT COUNT(*) AS count FROM ".$evaluation_table." WHERE eid=? AND evalJudgeInfo=?", array($eid, $uid));
+	if ((!empty($row_author)) && ($row_author['count'] > 0)) return TRUE;
+
+	// Judge assigned to the entry's table (current flight assignment, falling
+	// back to an existing eval row's evalTable if no flight record is found).
+	$entry_table_id = 0;
+	$row_flight = $db_conn->rawQueryOne("SELECT flightTable FROM ".$prefix."judging_flights WHERE flightEntryID=? ORDER BY id ASC LIMIT 1", array($eid));
+	if (!empty($row_flight)) $entry_table_id = (int)$row_flight['flightTable'];
+	else {
+		$row_eval_table = $db_conn->rawQueryOne("SELECT evalTable FROM ".$evaluation_table." WHERE eid=? AND evalTable IS NOT NULL ORDER BY id ASC LIMIT 1", array($eid));
+		if (!empty($row_eval_table)) $entry_table_id = (int)$row_eval_table['evalTable'];
+	}
+
+	if ($entry_table_id > 0) {
+		$row_assigned = $db_conn->rawQueryOne("SELECT COUNT(*) AS count FROM ".$prefix."judging_assignments WHERE bid=? AND assignTable=? AND assignment='J'", array($uid, $entry_table_id));
+		if ((!empty($row_assigned)) && ($row_assigned['count'] > 0)) return TRUE;
+	}
+
+	return FALSE;
+
+}
+
+/**
+ * Generic "is this session preference set to X" check - loosely compares as
+ * strings so it works whether the preference is stored as an int, a
+ * tinyint-as-string, or a char flag like "Y".
+ */
+function session_pref_enabled($key, $on_value = 1) {
+
+	if ((!isset($_SESSION[$key])) || ($_SESSION[$key] === "") || (is_null($_SESSION[$key]))) return FALSE;
+	return ((string)$_SESSION[$key] === (string)$on_value);
 
 }
 

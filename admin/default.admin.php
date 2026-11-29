@@ -1361,8 +1361,9 @@ if ($recently_updated) {
                                     <strong>Entry Evaluations</strong>
                                 </div>
                                 <div class="col col-lg-8 col-md-8 col-sm-8 col-xs-12 small">
-                                    <ul class="list-inline">
-                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin" data-toggle="tooltip" data-placement="top" title="Manage, View and Edit Judges' evaluations of received entries">Manage</a></li>
+                                    <ul class="list-unstyled">
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=overview" data-toggle="tooltip" data-placement="top" title="Overview snapshot of judging session data.">Judging Overview</a></li>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin" data-toggle="tooltip" data-placement="top" title="Manage, View and edit judges' evaluations of received entries.">Manage</a></li>
                                     </ul> 
                                 </div>
                             </div>

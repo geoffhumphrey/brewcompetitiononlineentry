@@ -71,7 +71,26 @@ if ((isset($_SESSION['loginUsername'])) && ($token == "default")) {
 	$eval_is_judge = ($row_eval['evalJudgeInfo'] == $_SESSION['user_id']);
 	$eval_is_owner = ((!empty($row_entry_info)) && ($row_entry_info['brewBrewerID'] == $_SESSION['user_id']));
 
-	if ((!$eval_is_staff) && (!$eval_is_owner) && (!$eval_is_judge)) {
+	// The Head Judge for this SPECIFIC table may view another judge's
+	// evaluation there ("View Other Judge's Evaluation" on the dashboard,
+	// itself only ever shown when assignRoles already contains "HJ" for
+	// this table). Deliberately not "any judge assigned to this table" -
+	// a judge can hold HJ at one table and be a plain judge at another, or
+	// even (queued mode, where roles are per assignment row rather than
+	// table-wide) hold HJ for only some of their assignments at the SAME
+	// table - so this checks for an "HJ" row matching this eval's own
+	// evalTable specifically, not just table-membership in general.
+	$eval_is_head_judge_here = FALSE;
+	if ((!$eval_is_staff) && (!empty($row_eval['evalTable']))) {
+		$db_conn->where('bid', $_SESSION['user_id']);
+		$db_conn->where('assignTable', $row_eval['evalTable']);
+		$db_conn->where('assignment', 'J');
+		$db_conn->where('assignRoles', '%HJ%', 'LIKE');
+		$row_hj_check = $db_conn->getOne($prefix."judging_assignments", "id");
+		if (!empty($row_hj_check)) $eval_is_head_judge_here = TRUE;
+	}
+
+	if ((!$eval_is_staff) && (!$eval_is_owner) && (!$eval_is_judge) && (!$eval_is_head_judge_here)) {
 		$eval_access_denied = TRUE;
 	}
 

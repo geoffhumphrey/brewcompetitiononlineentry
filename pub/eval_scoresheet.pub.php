@@ -118,11 +118,26 @@ else {
 
 if (isset($_POST['participants'])) $eval_source = 0;
 
+// If a draft (autosaved, not yet submitted) already exists for this judge
+// on this entry, its own evalScoresheet - not the session's current default
+// or an incoming sort param - decides which template renders below;
+// otherwise re-entering a draft after the competition's scoresheet
+// preference changed (or, in TESTING mode, after choosing a different type
+// than today's default) would silently load the wrong form.
+if ($action == "add") {
+  $db_conn->where('eid', $id);
+  $db_conn->where('evalJudgeInfo', $judge_id);
+  $db_conn->where('evalDraft', '1');
+  $db_conn->orderBy('id', 'DESC');
+  $row_eval_draft_type = $db_conn->getOne($prefix."evaluation", "evalScoresheet");
+  if (!empty($row_eval_draft_type)) $sort = $row_eval_draft_type['evalScoresheet'];
+}
+
 if (empty($row_judging_prefs['jPrefsScoresheet'])) $judging_scoresheet = 1;
 elseif (!isset($_SESSION['jPrefsScoresheet'])) $judging_scoresheet = 1;
 else $judging_scoresheet = $_SESSION['jPrefsScoresheet'];
 
-if (is_numeric($sort)) $judging_scoresheet = $sort; 
+if (is_numeric($sort)) $judging_scoresheet = $sort;
 
 if ($judging_scoresheet == 1) {
   $output_form = "full_output.eval.php";
@@ -229,6 +244,31 @@ if ($action == "edit") {
 
   if ($totalRows_eval > 0) {
 
+    // The row's own stored evalScoresheet is authoritative for which form
+    // template to render - never the session's current default or an
+    // incoming sort param (both already applied above), which may differ
+    // from whatever was in effect (or chosen in TESTING mode) when this
+    // evaluation was originally submitted.
+    $judging_scoresheet = $row_eval['evalScoresheet'];
+    if ($judging_scoresheet == 1) {
+      $output_form = "full_output.eval.php";
+      $scoresheet_form = "eval_scoresheet_full.pub.php";
+      $process_type = "process-eval-full";
+      $scoresheet_version = $label_classic_version;
+    }
+    if ($judging_scoresheet == 2) {
+      $output_form = "checklist_output.eval.php";
+      $scoresheet_form = "eval_scoresheet_checklist.pub.php";
+      $process_type = "process-eval-checklist";
+      $scoresheet_version = $label_checklist_version;
+    }
+    if (($judging_scoresheet == 3) || ($judging_scoresheet == 4)) {
+      $output_form = "structured_output.eval.php";
+      $scoresheet_form = "eval_scoresheet_structured.pub.php";
+      $process_type = "process-eval-structured";
+      $scoresheet_version = $label_structured_version;
+    }
+
     $evals = eval_exits($row_eval['eid'],"default",$dbTable);
     $evals_json = json_encode($evals);
  
@@ -263,8 +303,8 @@ if (!empty($query_style)) {
 
 if ($totalRows_entry_info > 0) {
   $judge_scores = eval_exits($row_entry_info['id'],"judge_scores",$dbTable);
-  if ($action == "add") $flight_count_info = flight_count_info($id,0);
-  if ($action == "edit") $flight_count_info = flight_count_info($eid,0);
+  if ($action == "add") $flight_count_info = flight_count_info($id,0,$judge_id);
+  if ($action == "edit") $flight_count_info = flight_count_info($eid,0,$row_eval['evalJudgeInfo']);
 
   if (!empty($judge_scores)) {
     $scored_previously = TRUE;
@@ -718,6 +758,10 @@ if ($entry_found) {
   // Elapsed time
   $sticky_score_tally .= "<p class=\"mt-3 mb-0 pb-1\"><span id=\"elapsed-time-p\"><i class=\"fa fa-clock\"></i> <strong>".$label_elapsed_time.": <span id=\"elapsed-time\"></span></strong></span><br><small id=\"session-end-eval-p\">".$label_auto_log_out." <span id=\"session-end-eval\"></span></small>";
   $sticky_score_tally .= "</p>";
+  // Same condition as $eval_autosave_enabled further down in this file
+  // (computed too late to reuse here directly) - autosave also runs when
+  // editing a row that's still a draft, not just on a fresh add.
+  if (($action == "add") || (($action == "edit") && (!empty($row_eval['evalDraft'])))) $sticky_score_tally .= "<p class=\"mt-3 mb-0 pb-1\" id=\"eval-autosave-status-wrap\" style=\"display:none;\"><i class=\"fa fa-floppy-disk\"></i> <span id=\"eval-autosave-status\"></span></p>";
 
   // 15-minute courtesy warning.
   $sticky_score_tally .= "<p class=\"mt-3 mb-0 pb-1\" id=\"courtesy-alert-warning-15\">";
@@ -784,7 +828,7 @@ if ($eval_prevent_edit) $header_elements .= sprintf("<p>%s</p>",$header_text_104
   <div class="modal-dialog modal-lg" role="document">
     <div class="modal-content">
       <div class="modal-header">
-        <h4 class="modal-title" id="unsaved-modal-label">Caution &ndash; Possible Data Loss</h4>
+        <h4 class="modal-title" id="unsaved-modal-label">Leave Without Submitting?</h4>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
@@ -1001,12 +1045,47 @@ $(document).ready(function() {
 </style>
 
 <?php
-$evalPos = FALSE; 
+$evalPos = FALSE;
 if ((isset($row_eval['evalPosition'])) && (!empty($row_eval['evalPosition']))) {
   $evalPosition = explode(",", $row_eval['evalPosition']);
   $evalPos = TRUE;
-} 
-echo $header_elements; 
+}
+
+// Autosave's draft-restore-on-load only applies to a fresh ("add")
+// scoresheet - editing an already-submitted row renders straight from
+// $row_eval server-side, so there's nothing to restore via JS. Autosave's
+// SAVING side, further below, is a separate question - see
+// $eval_autosave_enabled.
+$eval_draft = null;
+$eval_draft_id = 0;
+$has_eval_draft = FALSE;
+if ($action == "add") {
+  $db_conn->where('eid', $eid);
+  $db_conn->where('evalJudgeInfo', $judge_id);
+  $db_conn->where('evalDraft', '1');
+  $db_conn->orderBy('id', 'DESC');
+  $row_eval_draft = $db_conn->getOne($prefix."evaluation");
+  if (!empty($row_eval_draft)) {
+    $eval_draft = $row_eval_draft;
+    $eval_draft_id = $row_eval_draft['id'];
+    $has_eval_draft = TRUE;
+  }
+}
+// Editing a row that's STILL a draft (e.g. an admin completing a judge's
+// in-progress draft via the Edit icon on Entry Evaluations) - point
+// autosave's target id at this same row so it keeps updating it in place
+// instead of inserting a new draft row alongside it.
+elseif (($action == "edit") && (!empty($row_eval['evalDraft']))) {
+  $eval_draft_id = $row_eval['id'];
+}
+
+// Autosave is also safe (and desirable) when editing a row that's still a
+// draft - it stays evalDraft=1 the whole time either way, so none of the
+// "already real/counted, visible to others" concerns that keep autosave off
+// for a genuine edit of a submitted evaluation actually apply here.
+$eval_autosave_enabled = (($action == "add") || (($action == "edit") && (!empty($row_eval['evalDraft']))));
+
+echo $header_elements;
 if (!empty($scoresheet_version)) echo "<h2>".$scoresheet_version."</h2>"; 
 echo $eval_nav_buttons;
 if ($entry_found) echo $sticky_score_tally;
@@ -1030,7 +1109,8 @@ if ($entry_found) {
 <input type="hidden" name="evalStyle" value="<?php echo $row_style['id']; ?>">
 <!-- Source of eval form (judge user=1 or admin=0) -->
 <input type="hidden" name="evalSource" value="<?php echo $eval_source; ?>">
-
+<!-- Server-side draft autosave target row (0 = no draft saved yet) -->
+<input type="hidden" name="evalAutosaveId" id="evalAutosaveId" value="<?php echo isset($eval_draft_id) ? $eval_draft_id : 0; ?>">
 <div class="mb-3">
     <label class="form-label" for="evalPosition_0"><strong><?php echo $label_ordinal_position; ?></strong></label>
     <div class="row">
@@ -1250,6 +1330,7 @@ if ($entry_found) {
 <?php } ?>
 
 <script src="<?php echo $js_url; ?>save_my_form.min.js"></script>
+<script src="<?php echo $js_url; ?>eval_autosave.min.js"></script>
 
 <script type="text/javascript">
 var style_type = <?php echo isset($row_style['brewStyleType']) ? $row_style['brewStyleType'] : 'null'; ?>;
@@ -1259,21 +1340,87 @@ $(function() {
   $('#scoresheet-form').saveMyForm();
 });
 
+<?php if (($action == "add") && ($has_eval_draft)) { ?>
+var eval_draft_data = <?php echo json_encode($eval_draft); ?>;
+<?php } else { ?>
+var eval_draft_data = null;
+<?php } ?>
+
+if (<?php echo $eval_autosave_enabled ? "true" : "false"; ?>) {
+
+  var eval_autosave_config = {
+    endpoint: "<?php echo $base_url; ?>ajax/save.ajax.php?action=evaluation&go=evalDraft",
+    statusSaving: "<?php echo $label_draft_saving ?? 'Saving draft...'; ?>",
+    statusSaved: "<?php echo $label_draft_saved ?? 'Draft saved at'; ?>",
+    statusError: "<?php echo $label_draft_save_error ?? 'Draft could not be saved - will retry.'; ?>"
+  };
+
+  $(function() {
+
+    // Deferred to DOM ready, and registered after the handlers bound above
+    // (jQuery fires ready callbacks in registration order) - so the restored
+    // values' .trigger("change") below actually reaches the status-icon
+    // handlers and bootstrap-slider widgets, instead of firing before
+    // they exist.
+    if (eval_draft_data) {
+      // Only restore from the server draft if it's not older than whatever's
+      // already reflected locally (saved_at/dirty_at) - avoids clobbering
+      // unsent edits on this same browser with a stale server copy.
+      var local_meta = getEvalLocalDraftMeta("scoresheet-form", eval_draft_data.eid, eval_draft_data.evalJudgeInfo);
+      var local_newest = Math.max(local_meta.saved_at, local_meta.dirty_at);
+      if (parseInt(eval_draft_data.evalUpdatedDate, 10) >= local_newest) {
+        applyEvalDraftToForm(eval_draft_data);
+        try {
+          // save_my_form's own local state is now stale relative to what we
+          // just restored from the server - clear it so the two don't fight
+          // on the next keystroke.
+          if ($.fn.saveMyForm && $.fn.saveMyForm.clearStorage) $.fn.saveMyForm.clearStorage("scoresheet-form");
+        } catch (e) {}
+      }
+    }
+
+    initEvalAutosave(eval_autosave_config);
+
+  });
+
+}
+
 if (edit) {
   localStorage.clear();
-  $('#score-icon-aroma-status').attr('class', 'fa fa-fw fa-check-circle text-success me-1');
-  $("#score-aroma-status").html("<?php if (isset($row_eval['evalAromaScore'])) echo $row_eval['evalAromaScore']; ?>");
-  $('#score-icon-appearance-status').attr('class', 'fa fa-fw fa-check-circle text-success me-1');
-  $("#score-appearance-status").html("<?php if (isset($row_eval['evalAppearanceScore'])) echo $row_eval['evalAppearanceScore']; ?>");
-  $('#score-icon-flavor-status').attr('class', 'fa fa-fw fa-check-circle text-success me-1');
-  $("#score-flavor-status").html("<?php if (isset($row_eval['evalFlavorScore'])) echo $row_eval['evalFlavorScore']; ?>");
-  $('#score-icon-mouthfeel-status').attr('class', 'fa fa-fw fa-check-circle text-success me-1');
-  $("#score-mouthfeel-status").html("<?php if (isset($row_eval['evalMouthfeelScore'])) echo $row_eval['evalMouthfeelScore']; ?>");
-  $('#score-icon-overall-status').attr('class', 'fa fa-fw fa-check-circle text-success me-1');
-  $("#score-overall-status").html("<?php if (isset($row_eval['evalOverallScore'])) echo $row_eval['evalOverallScore']; ?>");
-  $('#score-icon-consensus-status').attr('class', 'fa fa-fw fa-check-circle text-success me-1');
-  $("#score-consensus-status").html("<?php if (isset($row_eval['evalFinalScore'])) echo $row_eval['evalFinalScore']; ?>");
+  <?php
+  // Reflect each field's actual value, not a blanket "done" - a resumed draft
+  // (continued via this same edit path) can legitimately still have blank fields.
+  $status_fields = array(
+    "aroma" => "evalAromaScore",
+    "appearance" => "evalAppearanceScore",
+    "flavor" => "evalFlavorScore",
+    "mouthfeel" => "evalMouthfeelScore",
+    "overall" => "evalOverallScore",
+    "consensus" => "evalFinalScore"
+  );
+  foreach ($status_fields as $status_id => $eval_field) {
+    if (!empty($row_eval[$eval_field])) {
+      echo "  $('#score-icon-".$status_id."-status').attr('class', 'fa fa-fw fa-check-circle text-success me-1');\n";
+      echo "  $(\"#score-".$status_id."-status\").html(\"".h($row_eval[$eval_field])."\");\n";
+    }
+    else {
+      echo "  $('#score-icon-".$status_id."-status').attr('class', 'fa fa-fw fa-times-circle text-danger me-1');\n";
+      echo "  $(\"#score-".$status_id."-status\").html(\"\");\n";
+    }
+  }
+  ?>
 }
+
+// Keep the Status box's Auto Log Out readout in sync with the one in the
+// account dropdown (#session-end) instead of maintaining a second, separate
+// countdown - this element is otherwise never updated.
+(function() {
+  var $sessionEndEval = $("#session-end-eval");
+  if ($sessionEndEval.length === 0) return;
+  setInterval(function() {
+    $sessionEndEval.text($("#session-end").text());
+  }, 1000);
+})();
 
 </script>
 
@@ -1287,8 +1434,7 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
 
 <?php if (($judging_scoresheet == 3) || ($judging_scoresheet == 4)) { ?>
 <script type="text/javascript">
-    if (edit) var min_words_overall_ok = true;
-    else var min_words_overall_ok = false;
+    var min_words_overall_ok = false;
     function min_words_ok() {
         $('#submitForm').attr('disabled','disabled');
         if (min_words_overall_ok) {
@@ -1303,23 +1449,33 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
     $(document).ready(function() {
 
         $('#min-words-message').hide();
-        $('#evalOverallComments').on('keyup keydown click onmouseout oninput', function() {
 
-            var currentWordCount = $('#evalOverallComments').val().match(/\S+/g).length;
+        // Named so it can both run once immediately below (reading whatever
+        // text is already in the field - server-rendered on edit, or
+        // restored from a draft on add) and be bound as the live handler -
+        // relying only on the "edit" flag here left a continued draft whose
+        // comments already met the minimum stuck showing the "not reached"
+        // message until the judge typed into the field themselves.
+        function checkMinWordsOverall() {
+
+            var currentWordCount = ($('#evalOverallComments').val().match(/\S+/g) || []).length;
             if (currentWordCount >= min_words) {
                 min_words_overall_ok = true;
-                $('#evalOverallComments-words').html(min_wordcount_reached + currentWordCount);      
-            } 
+                $('#evalOverallComments-words').html(min_wordcount_reached + currentWordCount);
+            }
 
             else {
                min_words_overall_ok = false;
                $('#evalOverallComments-words').html('<strong> ' + min_wordcount_not + min_words + '</strong>');
                if (currentWordCount > 1) $('#evalOverallComments-words').html('<strong>' + min_wordcount_not + min_words + '</strong>. <strong class="text-danger">' + word_count_so_far + currentWordCount + '</strong>');
-            }  
+            }
 
             min_words_ok();
 
-        });
+        }
+
+        $('#evalOverallComments').on('keyup keydown click onmouseout oninput', checkMinWordsOverall);
+        checkMinWordsOverall();
 
     });
 </script>
@@ -1347,20 +1503,17 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
 ?>
 <script type="text/javascript">
 
-    if (edit) {
-      var min_words_aroma_ok = true;
-      var min_words_appearance_ok = true;
-      var min_words_flavor_ok = true;
-      var min_words_mouthfeel_ok = true;  
-      var min_words_overall_ok = true;
-    } else {
-      var min_words_aroma_ok = false;
-      var min_words_appearance_ok = false;
-      var min_words_flavor_ok = false;
-      if ((style_type == 2) || (style_type == 3)) var min_words_mouthfeel_ok = true;
-      else var min_words_mouthfeel_ok = false;
-      var min_words_overall_ok = false;
-    }
+    var min_words_aroma_ok = false;
+    var min_words_appearance_ok = false;
+    var min_words_flavor_ok = false;
+    // Cider/mead have no gated Mouthfeel comment field at all (see
+    // $comment_fields above), so there's nothing to check it against -
+    // pre-satisfied regardless of edit/add. Every style type otherwise
+    // starts false here and gets its real value from the immediate check
+    // below, run once for whichever fields actually exist in the loop.
+    if ((style_type == 2) || (style_type == 3)) var min_words_mouthfeel_ok = true;
+    else var min_words_mouthfeel_ok = false;
+    var min_words_overall_ok = false;
 
     function min_words_ok() {
         $('#submitForm').attr('disabled','disabled');
@@ -1383,14 +1536,20 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
             $key_ok = "min_words_".$key."_ok";
         ?>
 
-        $('<?php echo $value; ?>').on('keyup keydown click onmouseout oninput', function() { //evalFinalScore
+        // Named so it can both run once immediately below (reading whatever
+        // text is already in the field - server-rendered on edit, or
+        // restored from a draft on add) and be bound as the live handler -
+        // relying only on the "edit" flag here left a continued draft whose
+        // comments already met the minimum stuck showing the "not reached"
+        // message until the judge typed into the field themselves.
+        function checkMinWords_<?php echo $key; ?>() { //evalFinalScore
 
-            var currentWordCount_<?php echo $key; ?> = $('<?php echo $value; ?>').val().match(/\S+/g).length;
+            var currentWordCount_<?php echo $key; ?> = ($('<?php echo $value; ?>').val().match(/\S+/g) || []).length;
 
             if (currentWordCount_<?php echo $key; ?> >= min_words) {
                 <?php echo $key_ok; ?> = true;
-                $('<?php echo $value_words; ?>').html(min_wordcount_reached + currentWordCount_<?php echo $key; ?>);      
-            } 
+                $('<?php echo $value_words; ?>').html(min_wordcount_reached + currentWordCount_<?php echo $key; ?>);
+            }
 
             else {
                <?php echo $key_ok; ?> = false;
@@ -1398,10 +1557,13 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
                if (currentWordCount_<?php echo $key; ?> > 1) $('<?php echo $value_words; ?>').html('<strong>' + min_wordcount_not +  min_words + '</strong>. <strong class="text-danger">' + word_count_so_far + currentWordCount_<?php echo $key; ?> + '</strong>.');
             }
 
-            min_words_ok();        
+            min_words_ok();
 
-        });
-            
+        }
+
+        $('<?php echo $value; ?>').on('keyup keydown click onmouseout oninput', checkMinWords_<?php echo $key; ?>);
+        checkMinWords_<?php echo $key; ?>();
+
         <?php } // end foreach ?>
 
     });
