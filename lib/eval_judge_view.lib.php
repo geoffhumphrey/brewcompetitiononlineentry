@@ -3,7 +3,7 @@
 /**
  * Admin Judge View helpers.
  * Lists judges with electronic evaluations and loads evaluations for a
- * selected judge. Unlike Overview/Entrant Tracker, drafts are intentionally
+ * selected judge. Unlike Overview/Tracker, drafts are intentionally
  * INCLUDED here (no eval_draft_filter_clause()) - an admin reviewing a
  * judge's activity needs to see their in-progress work too, not just what's
  * been finalized.

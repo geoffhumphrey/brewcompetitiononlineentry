@@ -144,6 +144,8 @@ if ($logged_in) {
 			$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=overview\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Overview snapshot of judging session data.\">Progress</a>";
 			$admin_sidebar_body .= " | ";
 			$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=judge_view\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Review all electronic evaluations submitted by a selected judge.\">Judge Evals</a>";
+			$admin_sidebar_body .= " | ";
+			$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=entrant_tracker\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Track Best of Show placement/judging status for selected entrants or categories.\">Tracker</a>";
 			$admin_sidebar_body .= "</span>";
 			$admin_sidebar_body .= "</div>";
 		}

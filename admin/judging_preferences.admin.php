@@ -451,7 +451,7 @@ $(document).ready(function() {
     </div>
 </div><!-- ./modal -->
 <div class="form-group">
-    <label for="prefsEvalAdminTools" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judging Progress Dashboard</label>
+    <label for="prefsEvalAdminTools" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judging and Evaluation Tools</label>
     <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
         <div class="input-group">
             <label class="radio-inline">
@@ -461,7 +461,13 @@ $(document).ready(function() {
                 <input type="radio" name="prefsEvalAdminTools" value="0" id="prefsEvalAdminTools_0" <?php if ((!isset($_SESSION['prefsEvalAdminTools'])) || ($_SESSION['prefsEvalAdminTools'] == "0")) echo "CHECKED"; ?> /> Disable
             </label>
         </div>
-        <span id="helpBlock" class="help-block">Adds a Judging Progress page (Admin &gt; Scoring &gt; Judging Progress) showing live per-table scoring progress, issue flags, and scoped score importing - a lightweight status board that complements the existing Manage Entry Evaluations screen.</span>
+        <div id="helpBlock" class="help-block">When enabled, the following tools are available:
+            <ul>
+                <li>A <strong>Judging Progress</strong> dashboard (Admin &gt; Scoring &gt; Judging Progress) showing live per-table scoring progress, issue flags, and scoped score importing - a lightweight status board that complements the existing Manage Entry Evaluations screen.</li>
+                <li>A <strong>Judge Evaluation</strong> dashboard (Admin &gt; Scoring &gt; Judge Evaluation) where Admins can select a judge and see all of their submitted electronic scoresheets.</li>
+                <li>A <strong>Entrant and Category Placement Tracker</strong> (Admin &gt; Scoring &gt; Entrant/Category Tracker) where Admins can search and select entrants or categories to monitor BOS placement and judging status with live updates.</li> 
+            </ul>
+        </div>
     </div>
 </div>
 </section>

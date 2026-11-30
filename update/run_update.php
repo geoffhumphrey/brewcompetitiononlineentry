@@ -6050,7 +6050,7 @@ if (!check_update("prefsEvalAdminTools", $prefix."preferences")) {
 
 	$sql = sprintf("ALTER TABLE `%s` ADD `prefsEvalAdminTools` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Enable eval progress/tracker/judge-view admin tools.';", $prefix."preferences");
 	$result = $db_conn->rawQuery($sql);
-	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Judging Progress, Entrant Tracker, and Judge View admin tools preference.</li>";
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Judging Progress, Entrant and Category Tracker, and Judge Evaluation admin tools preference.</li>";
 	else {
 		$v3300_update .= "<li class=\"text-danger\">Eval admin tools preference column NOT added to the preferences table.</li>";
 		$error_count++;

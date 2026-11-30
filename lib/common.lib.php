@@ -5102,9 +5102,9 @@ function eval_draft_filter_clause($prepend_and = FALSE) {
  * Deliberately does NOT touch evalFinalScore ("Assigned Score") - that field
  * is manually entered by each judge on the scoresheet (with its own existing
  * mismatch-warning UI via eval_exits()) and must never be silently overwritten.
- * This is a separate, additive signal for the Judging Progress/Entrant Tracker
- * dashboards only, kept intentionally easy to remove later if it's not useful
- * in practice.
+ * This is a separate, additive signal for the Judging Progress/Entrant and Category
+ * Placement Tracker dashboards only, kept intentionally easy to remove later 
+ * if it's not useful in practice.
  *
  * No-ops (returns FALSE) if the entry has zero non-draft evaluations.
  */

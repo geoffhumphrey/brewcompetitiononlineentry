@@ -603,6 +603,7 @@ switch($section) {
 				elseif  ($action == "edit")  $header_output .= ": Edit Scoresheet";
 				elseif ($action == "overview") $header_output .= ": Judging Progress";
 				elseif ($action == "judge_view") $header_output .= ": Judge Evaluations";
+				elseif ($action == "entrant_tracker") $header_output .= ": Entrant/Category Placement Tracker";
 				else $header_output .= ": Entry Evaluations";
 				break;
 

@@ -1355,7 +1355,7 @@ if ($recently_updated) {
                                     </ul>
                                 </div>
                             </div>
-                            <?php if (($_SESSION['prefsEval'] == 1) && ($_SESSION['userAdminObfuscate'] == 0)) { ?>
+                            <?php if ((session_pref_enabled('prefsEval', 1))  && (session_pref_enabled('userAdminObfuscate', 0))) { ?>
                             <div class="row">
                                <div class="col col-lg-4 col-md-4 col-sm-4 col-xs-12 small">
                                     <strong>Entry Evaluations</strong>
@@ -1363,8 +1363,11 @@ if ($recently_updated) {
                                 <div class="col col-lg-8 col-md-8 col-sm-8 col-xs-12 small">
                                     <ul class="list-unstyled">
                                         <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin" data-toggle="tooltip" data-placement="top" title="Manage, View and edit judges' evaluations of received entries.">Manage</a></li>
+                                        <?php if (session_pref_enabled('prefsEvalAdminTools', 1)) { ?>
                                         <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=overview" data-toggle="tooltip" data-placement="top" title="Overview snapshot of judging session data.">Judging Progress</a></li>
-                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=judge_view" data-toggle="tooltip" data-placement="top" title="Overview snapshot of judging session data.">Judge Evalutions</a></li>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=judge_view" data-toggle="tooltip" data-placement="top" title="Lists judges with electronic evaluations and loads evaluations for a selected judge.">Judge Evalutions</a></li>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=entrant_tracker" data-toggle="tooltip" data-placement="top" title="Search-and-select entrants or categories to monitor BOS placement and judging status with live updates.">Entrant/Category Placement Tracker</a></li>
+                                        <?php } ?>
                                     </ul> 
                                 </div>
                             </div>
