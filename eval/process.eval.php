@@ -99,7 +99,16 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 	if (isset($_POST['evalIntangibles'])) $evalIntangibles = $purifier->purify(sterilize($_POST['evalIntangibles']));
 	if (isset($_POST['evalMiniBOS'])) $evalMiniBOS = sterilize($_POST['evalMiniBOS']);
 	if (isset($_POST['evalBottle'])) $evalBottle = sterilize($_POST['evalBottle']);
-	if (isset($_POST['evalBottleNotes'])) $evalBottleNotes = $purifier->purify(sterilize($_POST['evalBottleNotes'])); 
+	if (isset($_POST['evalBottleNotes'])) $evalBottleNotes = $purifier->purify(sterilize($_POST['evalBottleNotes']));
+
+	// Judging Analytics (Part 4) - only a fresh "add" submit represents the
+	// judge's actual initial scoring time; an "edit" resubmit's elapsed-
+	// since-page-load time would not mean the same thing, so it's never
+	// captured there (same soft gap the fork itself had - not a bug to fix).
+	$evalDurationSec = NULL;
+	if (($action == "add") && (session_pref_enabled('jPrefsJudgeStats', 'Y')) && (isset($_POST['evalDurationSec'])) && (is_numeric($_POST['evalDurationSec']))) {
+		$evalDurationSec = (int)sterilize($_POST['evalDurationSec']);
+	}
 	if ((isset($_POST['evalPosition_0'])) && (is_numeric($_POST['evalPosition_0']))) {
 		$evalPosition = $purifier->purify(sterilize($_POST['evalPosition_0']));
 		if ((isset($_POST['evalPosition_1'])) && (is_numeric($_POST['evalPosition_1']))) $evalPosition .= ",".$purifier->purify(sterilize($_POST['evalPosition_1']));
@@ -272,6 +281,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,
+				'evalDurationSec' => $evalDurationSec,
 				'evalBottle' => $evalBottle,
 				'evalBottleNotes' => $evalBottleNotes,
 				'evalPosition' => $evalPosition
@@ -365,6 +375,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,
+				'evalDurationSec' => $evalDurationSec,
 				'evalBottle' => $evalBottle,
 				'evalBottleNotes' => $evalBottleNotes,
 				'evalPosition' => $evalPosition,
@@ -536,6 +547,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,
+				'evalDurationSec' => $evalDurationSec,
 				'evalBottle' => $evalBottle,
 				'evalBottleNotes' => $evalBottleNotes,
 				'evalPosition' => $evalPosition,

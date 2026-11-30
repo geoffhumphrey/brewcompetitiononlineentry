@@ -150,6 +150,16 @@ if ($logged_in) {
 			$admin_sidebar_body .= "</div>";
 		}
 
+		if (session_pref_enabled('jPrefsJudgeStats', 'Y')) {
+			$judging_analytics_sidebar_stats = get_all_judges_analytics_stats();
+			if (!empty($judging_analytics_sidebar_stats['judges'])) {
+				$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
+				$admin_sidebar_body .= "<strong class=\"text-info\">Judging Analytics</strong>";
+				$admin_sidebar_body .= "<span class=\"pull-right\"><a href=\"".$base_url."index.php?section=admin&amp;go=judging_analytics\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Per-judge comment length and scoring time averages.\">".h($judging_analytics_sidebar_stats['avg_words'])." words average</a></span>";
+				$admin_sidebar_body .= "</div>";
+			}
+		}
+
 	}
 
 	$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";

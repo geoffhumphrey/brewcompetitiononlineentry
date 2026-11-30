@@ -143,6 +143,8 @@ include (SECTIONS.'alerts.sec.php');
                 if (($action == "entrant_tracker") && (session_pref_enabled('prefsEvalAdminTools', 1))) include (EVALS.'entrant_tracker.eval.php');
             }
 
+            if (($go == "judging_analytics") && (session_pref_enabled('jPrefsJudgeStats', 'Y'))) include (ADMIN.'judging_analytics.admin.php');
+
             if ($_SESSION['userLevel'] == "0") {
 
                 // V3 - use legacy edit user name builds for Admin

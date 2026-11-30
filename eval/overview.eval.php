@@ -101,13 +101,14 @@ function eval_overview_render_issues_html($issues, $drafts = 0) {
 // eval_overview_render_issues_html()'s own $drafts param above, so "No
 // issues" doesn't show alongside it), but blocks "Ready to Import" the same
 // way a real issue would - see get_eval_overview_tables()'s has_issues
-// calculation. Links to this table's section on Entry Evaluations, same
-// anchor convention already used by the "View Details" button.
+// calculation. Plain text, not a link - the lazy-loaded Entry Evaluations
+// page can't reliably be jumped to a specific table's anchor (tried and
+// reverted; the page's own background loading kept fighting the scroll
+// position), so this no longer attempts it.
 function eval_overview_render_drafts_html($drafts, $table_id, $detail_url) {
 	if (empty($drafts)) return "";
-	$url = $detail_url."#table".$table_id;
 	$word = ($drafts == 1) ? "draft" : "drafts";
-	return "<a style=\"color:#ffffff\" href=\"".$url."\" class=\"label label-default\" title=\"Judge(s) still working on a draft scoresheet for this table - not yet submitted.\">".(int)$drafts." ".$word." in progress</a>";
+	return "<span class=\"label label-default\" title=\"Judge(s) still working on a draft scoresheet for this table - not yet submitted.\">".(int)$drafts." ".$word." in progress</span>";
 }
 
 function eval_overview_status_badge($status, $status_labels) {
@@ -197,7 +198,6 @@ function eval_overview_status_badge($status, $status_labels) {
 	if ($tbl['status'] == "issues") $bar_class = "progress-bar-warning";
 	elseif ($tbl['status'] == "ready") $bar_class = "progress-bar-success";
 	elseif ($tbl['status'] == "imported") $bar_class = "progress-bar-primary";
-	$detail_table_url = $detail_url."#table".$tbl['table_id'];
 ?>
 	<div class="col-lg-4 col-md-6 col-sm-12">
 	<div class="panel panel-default eval-overview-table-card" id="eval-overview-table-<?php echo $tbl['table_id']; ?>" data-table-id="<?php echo $tbl['table_id']; ?>">
@@ -227,7 +227,7 @@ function eval_overview_status_badge($status, $status_labels) {
 				<span class="eval-overview-imported-count"><?php echo (int)$tbl['imported']; ?></span> scores already imported
 			</div>
 			<div class="eval-overview-actions">
-				<a class="btn btn-default btn-sm" href="<?php echo $detail_table_url; ?>"><i class="fa fa-list"></i> View Details</a>
+				<a class="btn btn-default btn-sm" href="<?php echo $detail_url; ?>"><i class="fa fa-list"></i> View Details</a>
 				<?php if (!empty($tbl['import_ready'])) { ?>
 				<button type="button" class="btn btn-success btn-sm import-scores-scoped-btn eval-overview-import-btn" data-toggle="modal" data-target="#eval-import-modal" data-scope="table" data-table-id="<?php echo $tbl['table_id']; ?>" data-table-label="<?php echo h($tbl['table_label']); ?>"><i class="fa fa-file-import"></i> Import This Table</button>
 				<?php } else { ?>
@@ -303,13 +303,12 @@ function eval_overview_status_badge($status, $status_labels) {
 		return parts.join(" ");
 	}
 
-	// Kept in lockstep with eval_overview_render_drafts_html() (PHP) - same
-	// non-issue treatment, same link target.
+	// Kept in lockstep with eval_overview_render_drafts_html() (PHP) - plain
+	// text, not a link; see that function's comment for why.
 	function draftsHtml(tbl) {
 		if (!tbl.drafts) return "";
-		var url = detailBaseUrl + "#table" + tbl.table_id;
 		var word = (tbl.drafts === 1) ? "draft" : "drafts";
-		return '<a style="color:#ffffff" href="' + url + '" class="label label-default" title="Judge(s) still working on a draft scoresheet for this table - not yet submitted.">' + tbl.drafts + ' ' + word + ' in progress</a>';
+		return '<span class="label label-default" title="Judge(s) still working on a draft scoresheet for this table - not yet submitted.">' + tbl.drafts + ' ' + word + ' in progress</span>';
 	}
 
 	function importButtonHtml(tbl) {
@@ -335,9 +334,8 @@ function eval_overview_status_badge($status, $status_labels) {
 		$card.find(".eval-overview-percent").text(tbl.percent + "%");
 
 		var $actions = $card.find(".eval-overview-actions");
-		var detailsHref = detailBaseUrl + "#table" + tbl.table_id;
 		$actions.html(
-			'<a class="btn btn-default btn-sm" href="' + detailsHref + '"><i class="fa fa-list"></i> View Details</a> ' +
+			'<a class="btn btn-default btn-sm" href="' + detailBaseUrl + '"><i class="fa fa-list"></i> View Details</a> ' +
 			importButtonHtml(tbl)
 		);
 	}

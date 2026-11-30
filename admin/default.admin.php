@@ -1365,7 +1365,12 @@ if ($recently_updated) {
                                         <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin" data-toggle="tooltip" data-placement="top" title="Manage, View and edit judges' evaluations of received entries.">Manage</a></li>
                                         <?php if (session_pref_enabled('prefsEvalAdminTools', 1)) { ?>
                                         <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=overview" data-toggle="tooltip" data-placement="top" title="Overview snapshot of judging session data.">Judging Progress</a></li>
-                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=judge_view" data-toggle="tooltip" data-placement="top" title="Lists judges with electronic evaluations and loads evaluations for a selected judge.">Judge Evalutions</a></li>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=judge_view" data-toggle="tooltip" data-placement="top" title="Lists judges with electronic evaluations and loads evaluations for a selected judge.">Judge Evaluations</a></li>
+                                        <?php } ?>
+                                        <?php if (session_pref_enabled('jPrefsJudgeStats', 'Y')) { ?>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=judging_analytics" data-toggle="tooltip" data-placement="top" title="Per-judge comment length and scoring time averages.">Judge Evaluation Analytics</a></li>
+                                        <?php } ?>
+                                        <?php if (session_pref_enabled('prefsEvalAdminTools', 1)) { ?>
                                         <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=entrant_tracker" data-toggle="tooltip" data-placement="top" title="Search-and-select entrants or categories to monitor BOS placement and judging status with live updates.">Entrant/Category Placement Tracker</a></li>
                                         <?php } ?>
                                     </ul> 

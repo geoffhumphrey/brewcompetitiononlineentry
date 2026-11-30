@@ -5214,6 +5214,154 @@ function session_pref_enabled($key, $on_value = 1) {
 
 }
 
+/**
+ * Word-counts a single evaluation row's free-text comment fields - the
+ * fields a judge actually composes themselves (the Classic form's five
+ * criterion comment boxes, the Checklist form's "describe further" boxes,
+ * and the Structured form's descriptor/flaw/notes fields) - never the
+ * checkbox/dropdown selections stored alongside them (evalAromaChecklist,
+ * evalDrinkability, etc.) or the entrant-supplied evalSpecialIngredients.
+ * Used only by get_all_judges_analytics_stats() below, for the Judging
+ * Analytics admin page.
+ */
+function evaluation_word_count($row) {
+
+	$fields = array(
+		'evalAromaComments', 'evalAppearanceComments', 'evalFlavorComments', 'evalMouthfeelComments', 'evalOverallComments',
+		'evalAromaChecklistDesc', 'evalAppearanceChecklistDesc', 'evalFlavorChecklistDesc', 'evalMouthfeelChecklistDesc', 'evalOverallChecklistDesc',
+		'evalDescriptors', 'evalFlaws', 'evalOtherNotes', 'evalBottleNotes'
+	);
+
+	$count = 0;
+	foreach ($fields as $field) {
+		if (empty($row[$field])) continue;
+		$text = trim(strip_tags((string)$row[$field]));
+		if ($text === "") continue;
+		$count += count(preg_split('/\s+/', $text, -1, PREG_SPLIT_NO_EMPTY));
+	}
+
+	return $count;
+
+}
+
+/**
+ * Per-judge comment-length/duration stats for the Judging Analytics admin
+ * page. Iterates every non-draft evaluation (eval_draft_filter_clause()),
+ * tallies each judge's average comment word count and average
+ * evalDurationSec (only across rows where a duration was actually
+ * captured - see eval/process.eval.php, fresh "add" submits only), plus
+ * competition-wide averages for both, and flags any judge whose average is
+ * 30%+ below the competition average on either metric. Purely
+ * informational - no action/notification is wired beyond the flag itself.
+ *
+ * @return array {
+ *   "judges": array of {uid, name, eval_count, avg_words, avg_duration_sec, flagged},
+ *   "avg_words": float, "avg_duration_sec": float|null, "eval_count": int
+ * }
+ */
+function get_all_judges_analytics_stats() {
+
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	$result = array("judges" => array(), "avg_words" => 0, "avg_duration_sec" => null, "eval_count" => 0);
+
+	$query = "SELECT e.evalJudgeInfo,
+				e.evalAromaComments, e.evalAppearanceComments, e.evalFlavorComments, e.evalMouthfeelComments, e.evalOverallComments,
+				e.evalAromaChecklistDesc, e.evalAppearanceChecklistDesc, e.evalFlavorChecklistDesc, e.evalMouthfeelChecklistDesc, e.evalOverallChecklistDesc,
+				e.evalDescriptors, e.evalFlaws, e.evalOtherNotes, e.evalBottleNotes,
+				e.evalDurationSec
+			FROM ".$prefix."evaluation e".eval_draft_filter_clause();
+	$rows = $db_conn->rawQuery($query);
+
+	$by_judge = array();
+	$total_words = 0;
+	$total_eval_count = 0;
+	$total_duration = 0;
+	$total_duration_count = 0;
+
+	foreach ($rows as $row) {
+
+		$uid = (int)$row['evalJudgeInfo'];
+		if ($uid <= 0) continue;
+
+		if (!isset($by_judge[$uid])) {
+			$by_judge[$uid] = array("eval_count" => 0, "word_total" => 0, "duration_total" => 0, "duration_count" => 0);
+		}
+
+		$words = evaluation_word_count($row);
+		$by_judge[$uid]['eval_count'] += 1;
+		$by_judge[$uid]['word_total'] += $words;
+		$total_words += $words;
+		$total_eval_count += 1;
+
+		if ((($row['evalDurationSec'] !== NULL) && ($row['evalDurationSec'] !== "")) && ((int)$row['evalDurationSec'] > 0)) {
+			$by_judge[$uid]['duration_total'] += (int)$row['evalDurationSec'];
+			$by_judge[$uid]['duration_count'] += 1;
+			$total_duration += (int)$row['evalDurationSec'];
+			$total_duration_count += 1;
+		}
+	}
+
+	if (empty($by_judge)) return $result;
+
+	$avg_words = ($total_eval_count > 0) ? ($total_words / $total_eval_count) : 0;
+	$avg_duration = ($total_duration_count > 0) ? ($total_duration / $total_duration_count) : null;
+
+	$uids = array_keys($by_judge);
+	$placeholders = implode(",", array_fill(0, count($uids), "?"));
+	$rows_judges = $db_conn->rawQuery("SELECT uid, brewerFirstName, brewerLastName FROM ".$prefix."brewer WHERE uid IN (".$placeholders.")", $uids);
+	$names = array();
+	foreach ($rows_judges as $row_judge) {
+		$last = trim((string)$row_judge['brewerLastName']);
+		$first = trim((string)$row_judge['brewerFirstName']);
+		$name = (($last !== "") && ($first !== "")) ? $last.", ".$first : trim($last.$first);
+		$names[(int)$row_judge['uid']] = ($name !== "") ? $name : ("Judge #".(int)$row_judge['uid']);
+	}
+
+	foreach ($by_judge as $uid => $stats) {
+
+		$judge_avg_words = ($stats['eval_count'] > 0) ? ($stats['word_total'] / $stats['eval_count']) : 0;
+		$judge_avg_duration = ($stats['duration_count'] > 0) ? ($stats['duration_total'] / $stats['duration_count']) : null;
+
+		// Percent difference from the competition average - matches the
+		// fork's own get_all_judges_analytics_stats()/judging_analytics.admin.php
+		// ("Words/Time Delta vs. Avg." columns): negative means below
+		// average. Null (not just 0) when there's no competition average (or,
+		// for duration, no judge average) to compare against at all.
+		$words_delta_pct = ($avg_words > 0) ? round((($judge_avg_words - $avg_words) / $avg_words) * 100) : null;
+		$duration_delta_pct = (($avg_duration !== null) && ($avg_duration > 0) && ($judge_avg_duration !== null)) ? round((($judge_avg_duration - $avg_duration) / $avg_duration) * 100) : null;
+
+		// Same 30%-below-average threshold as the fork, computed per metric
+		// so the page can highlight specifically which factor(s) triggered
+		// the flag, not just that the row was flagged.
+		$words_flagged = (($avg_words > 0) && ($judge_avg_words <= ($avg_words * 0.7)));
+		$duration_flagged = (($avg_duration !== null) && ($judge_avg_duration !== null) && ($judge_avg_duration <= ($avg_duration * 0.7)));
+
+		$result['judges'][] = array(
+			"uid" => $uid,
+			"name" => (isset($names[$uid])) ? $names[$uid] : ("Judge #".$uid),
+			"eval_count" => $stats['eval_count'],
+			"avg_words" => round($judge_avg_words, 1),
+			"words_delta_pct" => $words_delta_pct,
+			"words_flagged" => $words_flagged,
+			"avg_duration_sec" => ($judge_avg_duration !== null) ? round($judge_avg_duration) : null,
+			"duration_delta_pct" => $duration_delta_pct,
+			"duration_flagged" => $duration_flagged,
+			"flagged" => ($words_flagged || $duration_flagged)
+		);
+	}
+
+	usort($result['judges'], function($a, $b) { return strcmp($a['name'], $b['name']); });
+
+	$result['avg_words'] = round($avg_words, 1);
+	$result['avg_duration_sec'] = ($avg_duration !== null) ? round($avg_duration) : null;
+	$result['eval_count'] = $total_eval_count;
+
+	return $result;
+
+}
+
 // See https://core.trac.wordpress.org/browser/tags/4.1/src/wp-includes/formatting.php
 function remove_accents($string) {
 

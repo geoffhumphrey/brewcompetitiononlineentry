@@ -1111,6 +1111,8 @@ if ($entry_found) {
 <input type="hidden" name="evalSource" value="<?php echo $eval_source; ?>">
 <!-- Server-side draft autosave target row (0 = no draft saved yet) -->
 <input type="hidden" name="evalAutosaveId" id="evalAutosaveId" value="<?php echo isset($eval_draft_id) ? $eval_draft_id : 0; ?>">
+<!-- Scoring duration capture - Judging Analytics, fresh "add" submissions only. Cumulative tracking is wired up further below, once eval_draft_data is known. -->
+<input type="hidden" name="evalDurationSec" id="evalDurationSec" value="">
 <div class="mb-3">
     <label class="form-label" for="evalPosition_0"><strong><?php echo $label_ordinal_position; ?></strong></label>
     <div class="row">
@@ -1344,6 +1346,34 @@ $(function() {
 var eval_draft_data = <?php echo json_encode($eval_draft); ?>;
 <?php } else { ?>
 var eval_draft_data = null;
+<?php } ?>
+
+<?php if ($action == "add") { ?>
+(function() {
+    // Cumulative scoring duration (Judging Analytics) - a judge who drafts,
+    // closes the tab, and resumes later should not have their timer reset
+    // to zero on each reopen. evalDraft_data.evalDurationSec (when a draft
+    // already exists) is the running total accumulated through every prior
+    // visit; this visit's own elapsed time is added on top of it.
+    var evalDurationBaselineSec = (eval_draft_data && eval_draft_data.evalDurationSec) ? (parseInt(eval_draft_data.evalDurationSec, 10) || 0) : 0;
+    var evalPageLoadTs = Math.floor(Date.now() / 1000);
+    var evalDurationField = document.getElementById("evalDurationSec");
+
+    function evalCurrentDurationSec() {
+        return evalDurationBaselineSec + Math.max(0, Math.floor(Date.now() / 1000) - evalPageLoadTs);
+    }
+
+    if (evalDurationField) {
+        // Keeps the hidden field "live" so autosave's existing
+        // form.serialize()/FormData payload (debounced save, 30s safety
+        // net, and the beacon-on-close save) always carries a fresh
+        // cumulative total through to the evalDraft row - no changes
+        // needed to eval_autosave.min.js itself.
+        window.setInterval(function() { evalDurationField.value = evalCurrentDurationSec(); }, 5000);
+        var evalDurationForm = document.getElementById("scoresheet-form");
+        if (evalDurationForm) evalDurationForm.addEventListener("submit", function() { evalDurationField.value = evalCurrentDurationSec(); });
+    }
+})();
 <?php } ?>
 
 if (<?php echo $eval_autosave_enabled ? "true" : "false"; ?>) {

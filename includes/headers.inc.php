@@ -598,6 +598,10 @@ switch($section) {
 				$header_output .= ": Sessions";
 				break;
 
+				case "judging_analytics":
+				$header_output .= ": Judge Evaluation Analytics";
+				break;
+
 				case "evaluation":
 				if ($action == "add") $header_output .= ": Add a Scoresheet";
 				elseif  ($action == "edit")  $header_output .= ": Edit Scoresheet";

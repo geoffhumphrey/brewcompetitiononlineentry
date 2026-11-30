@@ -470,6 +470,20 @@ $(document).ready(function() {
         </div>
     </div>
 </div>
+<div class="form-group">
+    <label for="jPrefsJudgeStats" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judge Evaluation Analytics</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <div class="input-group">
+            <label class="radio-inline">
+                <input type="radio" name="jPrefsJudgeStats" value="Y" id="jPrefsJudgeStats_1" <?php if ((!isset($_SESSION['jPrefsJudgeStats'])) || ($_SESSION['jPrefsJudgeStats'] == "Y")) echo "CHECKED"; ?> /> Enable
+            </label>
+            <label class="radio-inline">
+                <input type="radio" name="jPrefsJudgeStats" value="N" id="jPrefsJudgeStats_0" <?php if ((isset($_SESSION['jPrefsJudgeStats'])) && ($_SESSION['jPrefsJudgeStats'] == "N")) echo "CHECKED"; ?> /> Disable
+            </label>
+        </div>
+        <span id="helpBlock" class="help-block">When enabled, a <strong>Judging Analytics</strong> report (Admin &gt; Scoring &gt; Judging Analytics) tracks each judge's average comment length and scoring time against the competition average - informational only, no judge-facing changes.</span>
+    </div>
+</div>
 </section>
 <div class="form-group">
     <label for="jPrefsCapJudges" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judge Limit</label>

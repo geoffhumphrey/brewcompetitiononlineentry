@@ -81,4 +81,13 @@ if (!check_update("jPrefsScoresheet", $prefix."judging_preferences")) {
 
 }
 
+if (!check_update("jPrefsJudgeStats", $prefix."judging_preferences")) {
+
+  $sql = sprintf("ALTER TABLE `%s` ADD `jPrefsJudgeStats` CHAR(1) NULL DEFAULT 'Y';", $prefix."judging_preferences");
+  $result = $db_conn->rawQuery($sql);
+
+  unset($_SESSION['prefs'.$prefix_session]);
+
+}
+
 ?>

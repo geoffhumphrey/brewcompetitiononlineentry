@@ -114,6 +114,12 @@ if (($session_active) && ($_SESSION['userLevel'] <= 2) && ($referrer_ok)) {
 					if ((isset($_POST['evalBottle'])) && ($_POST['evalBottle'] !== "")) $data['evalBottle'] = sterilize($_POST['evalBottle']);
 					if ((isset($_POST['evalBottleNotes'])) && ($_POST['evalBottleNotes'] !== "")) $data['evalBottleNotes'] = $purifier->purify(sterilize($_POST['evalBottleNotes']));
 					if ((isset($_POST['evalMiniBOS'])) && ($_POST['evalMiniBOS'] !== "")) $data['evalMiniBOS'] = sterilize($_POST['evalMiniBOS']);
+					// Running cumulative scoring-duration total (Part 4, Judging
+					// Analytics) - carried forward on every autosave so a judge who
+					// drafts, closes the tab, and resumes later doesn't have their
+					// timer silently reset; see the scoresheet pages' own script for
+					// how the client keeps this field "live".
+					if ((session_pref_enabled('jPrefsJudgeStats', 'Y')) && (isset($_POST['evalDurationSec'])) && (is_numeric($_POST['evalDurationSec']))) $data['evalDurationSec'] = (int)sterilize($_POST['evalDurationSec']);
 					if ((isset($_POST['evalOverallScore'])) && ($_POST['evalOverallScore'] !== "")) $data['evalOverallScore'] = sterilize($_POST['evalOverallScore']);
 					if ((isset($_POST['evalFinalScore'])) && ($_POST['evalFinalScore'] !== "")) $data['evalFinalScore'] = sterilize($_POST['evalFinalScore']);
 					if ((isset($_POST['evalStyleAccuracy'])) && ($_POST['evalStyleAccuracy'] !== "")) $data['evalStyleAccuracy'] = sterilize($_POST['evalStyleAccuracy']);

@@ -26,11 +26,6 @@ $head_judge = FALSE;
 $assignment_display = "";
 $table_assignment_entries = "";
 $dt_js = "";
-// Entry number -> table id, for every entry on the page (not just the ones
-// flagged by an alert) - lets the lazy-load anchor-click handler resolve a
-// "#1234" entry-number link to the table it needs to force-load, without
-// waiting for that table's detail to have rendered yet.
-$eval_entry_table_map = array();
 $assign_score_mismatch = "";
 $jscore_disparity = "";
 $assigned_score_mismatch = array();
@@ -224,7 +219,7 @@ if ((!empty($all_table_ids_eval)) && (table_exists($judging_assignments_db_table
 $judge_names_by_table_eval = array();
 if ((!empty($all_table_ids_eval)) && (table_exists($judging_assignments_db_table)) && (table_exists($prefix."brewer"))) {
 	$placeholders_eval = implode(',', array_fill(0, count($all_table_ids_eval), '?'));
-	$query_judge_names_eval = "SELECT b.assignTable, b.bid, b.assignRound, b.assignTeam, a.brewerFirstName,a.brewerLastName FROM ".$prefix."brewer"." a, ".$judging_assignments_db_table." b WHERE b.assignTable IN (".$placeholders_eval.") AND a.uid = b.bid AND b.assignment='J' ORDER BY b.assignTable, a.brewerLastName, a.brewerFirstName ASC";
+	$query_judge_names_eval = "SELECT b.assignTable, b.bid, b.assignRound, b.assignTeam, b.assignRoles, a.brewerFirstName,a.brewerLastName FROM ".$prefix."brewer"." a, ".$judging_assignments_db_table." b WHERE b.assignTable IN (".$placeholders_eval.") AND a.uid = b.bid AND b.assignment='J' ORDER BY b.assignTable, a.brewerLastName, a.brewerFirstName ASC";
 	$rows_judge_names_eval = $db_conn->rawQuery($query_judge_names_eval, $all_table_ids_eval);
 	foreach ($rows_judge_names_eval as $row_judge_name_eval) {
 		$judge_names_by_table_eval[$row_judge_name_eval['assignTable']][] = $row_judge_name_eval;
@@ -843,7 +838,6 @@ if ($totalRows_table_assignments > 0) {
 						            elseif ((!$queued) && (!$add_disabled) && (!$admin)) $table_assignment_data .= "<tr class=\"text-primary\">";
 						            else $table_assignment_data .= "<tr>";
 						        	$table_assignment_data .= "<td><a class=\"anchor\" name=\"".$number."\"></a>".$number."</td>";
-						        	$eval_entry_table_map[$number] = $tbl_id;
 						        	$table_assignment_data .= "<td class=\"hidden-xs\">";
 						        	$table_assignment_data .= $style_display;
 						        	$table_assignment_data .= "</td>";
@@ -1011,7 +1005,7 @@ if ($totalRows_table_assignments > 0) {
 					",$tbl_id,$tbl_id,$tbl_id,$tbl_id,$tbl_id,$tbl_id,$tbl_id,$status_sidebar_timing);
 
 				$status_sidebar_table_info .= "<section class=\"bcoem-sidebar-panel\">";
-				$status_sidebar_table_info .= sprintf("<strong class=\"text-info\"><a href=\"#table%s\">%s</a> - %s</strong> <i class=\"fa fa-xs fa-sync fa-spin icon-sync-table-%s hidden\"></i>",$tbl_id,$tbl_num_disp,$tbl_name_disp,$tbl_id);
+				$status_sidebar_table_info .= sprintf("<strong class=\"text-info\"><a href=\"#table%s\">%s</a> &ndash; %s</strong> <i class=\"fa fa-xs fa-sync fa-spin icon-sync-table-%s hidden\"></i>",$tbl_id,$tbl_num_disp,$tbl_name_disp,$tbl_id);
 				$status_sidebar_table_info .= sprintf("<span style=\"margin-left: 15px;\" class=\"pull-right\"><span class=\"total-evaluations-table-%s\">%s</span> / %s</span>",$tbl_id,$table_scored_entries_count,$table_entries_count);
 				$status_sidebar_table_info .= "</section>";
 
@@ -1045,7 +1039,16 @@ if ($totalRows_table_assignments > 0) {
 					// query per table.
 					$row_assigned_judge_names_list = $judge_names_by_table_eval[$tbl_id] ?? array();
 					foreach ($row_assigned_judge_names_list as $row_assigned_judge_names) {
-						$assigned_judge_names_display .= $row_assigned_judge_names['brewerFirstName']." ".$row_assigned_judge_names['brewerLastName'].", ";
+						$assigned_judge_names_display .= $row_assigned_judge_names['brewerFirstName']." ".$row_assigned_judge_names['brewerLastName'];
+						// Role designations (Head Judge/Mini-BOS Judge/Team Lead), if any -
+						// same tokens lib/common.lib.php's table_assignments() and the
+						// output/ files already match against assignRoles.
+						$assigned_judge_designations = array();
+						if (strpos($row_assigned_judge_names['assignRoles'] ?? "", "HJ") !== false) $assigned_judge_designations[] = "HJ";
+						if (strpos($row_assigned_judge_names['assignRoles'] ?? "", "MBOS") !== false) $assigned_judge_designations[] = "MBOS";
+						if (strpos($row_assigned_judge_names['assignRoles'] ?? "", "TL") !== false) $assigned_judge_designations[] = "TL";
+						if (!empty($assigned_judge_designations)) $assigned_judge_names_display .= " [".implode(", ", $assigned_judge_designations)."]";
+						$assigned_judge_names_display .= ", ";
 					}
 
 					$assigned_judge_names_display = rtrim($assigned_judge_names_display, ", ");
@@ -1208,7 +1211,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($assigned_score_mismatch);
 		foreach ($judge_score_disparity as $key => $value) {
 			$jscore_disparity .= "<li>";
-			$jscore_disparity .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$jscore_disparity .= $value['brewJudgingNumber'];
 			$jscore_disparity .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			if (empty($value['table_name'])) $jscore_disparity .= " (".$label_unassigned_eval.")";
 			else $jscore_disparity .= " (".$label_table." ".$value['table_name'].")";
@@ -1226,7 +1229,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($assigned_score_mismatch);
 		foreach ($assigned_score_mismatch as $key => $value) {
 			$assign_score_mismatch .= "<li>";
-			$assign_score_mismatch .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$assign_score_mismatch .= $value['brewJudgingNumber'];
 			$assign_score_mismatch .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			if (empty($value['table_name'])) $assign_score_mismatch .= " (".$label_unassigned_eval.")";
 			else $assign_score_mismatch .= " (".$label_table." ".$value['table_name'].")";
@@ -1244,7 +1247,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($duplicate_judge_evals_alert);
 		foreach ($duplicate_judge_evals_alert as $key => $value) {
 			$dup_judge_evals_alert .= "<li>";
-			$dup_judge_evals_alert .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$dup_judge_evals_alert .= $value['brewJudgingNumber'];
 			$dup_judge_evals_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			if (empty($value['table_name'])) $dup_judge_evals_alert .= " (".$label_unassigned_eval.")";
 			else $dup_judge_evals_alert .= " (".$label_table." ".$value['table_name'].")";
@@ -1262,7 +1265,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($judge_draft_evals);
 		foreach ($judge_draft_evals as $key => $value) {
 			$draft_in_progress_alert .= "<li>";
-			$draft_in_progress_alert .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$draft_in_progress_alert .= $value['brewJudgingNumber'];
 			$draft_in_progress_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			$draft_in_progress_alert .= " (".$label_table." ".$value['table_name'].")";
 			$draft_in_progress_alert .= "</li>";
@@ -1281,7 +1284,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($draft_evals_admin_alert);
 		foreach ($draft_evals_admin_alert as $key => $value) {
 			$admin_draft_in_progress_alert .= "<li>";
-			$admin_draft_in_progress_alert .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$admin_draft_in_progress_alert .= $value['brewJudgingNumber'];
 			$admin_draft_in_progress_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			$admin_draft_in_progress_alert .= " (".$label_table." ".$value['table_name'].")";
 			$admin_draft_in_progress_alert .= "</li>";
@@ -1298,7 +1301,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($single_evaluation);
 		foreach ($single_evaluation as $key => $value) {
 			$single_eval .= "<li>";
-			$single_eval .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$single_eval .= $value['brewJudgingNumber'];
 			$single_eval .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			$single_eval .= " (".$label_table." ".$value['table_name'].")";
 			$single_eval .= "</li>";
@@ -1315,7 +1318,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($table_places_alert);
 		foreach ($table_places_alert as $key => $value) {
 			$places_alert .= "<li>";
-			$places_alert .= "<a href=\"#table".$value['table_id']."\">".$label_table." ".$value['table_name']."</a>";
+			$places_alert .= $label_table." ".$value['table_name'];
 			$places_alert .= "</li>";
 		}
 		$places_alert .= "</ul>";
@@ -1330,7 +1333,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($mini_bos_mismatch);
 		foreach ($mini_bos_mismatch as $key => $value) {
 			$mini_bos_mismatch_alert .= "<li>";
-			$mini_bos_mismatch_alert .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$mini_bos_mismatch_alert .= $value['brewJudgingNumber'];
 			$mini_bos_mismatch_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			$mini_bos_mismatch_alert .= " (".$label_table." ".$value['table_name'].")";
 			$mini_bos_mismatch_alert .= "</li>";
@@ -1374,7 +1377,7 @@ if ($totalRows_table_assignments > 0) {
 			$top_alert .= "<ul class=\"list-inline\">";
 			asort($eval_no_evaluations);
 			foreach ($eval_no_evaluations as $value) {
-				$top_alert .= "<li><a href=\"#".$value."\">".$value."</a></li>";
+				$top_alert .= "<li>".$value."</li>";
 			}
 			$top_alert .= "</ul>";
 			$top_alert .= "</section>";
@@ -1462,11 +1465,8 @@ if ($totalRows_table_assignments > 0) {
 	    // huge DOM and initializing thousands of tooltip/fancybox bindings in
 	    // one synchronous burst, not server/DB time, so fetching everything
 	    // at once would just move that same burst to right after page load.
-	    var evalEntryTableMap = <?php echo json_encode($eval_entry_table_map, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 	    var evalTableState = {}; // tableId -> 'loading' | 'done' (absent == not yet started)
-	    var evalPriority = {};   // tableId -> true for alert-referenced tables (always load first)
 	    var evalQueue = [];
-	    var evalPendingScroll = null; // {tableId, anchor} set by a click on a not-yet-loaded anchor
 
 	    function evalTableIds() {
 	        // DOM order matches tableNumber ASC - the shell renders tables in
@@ -1478,49 +1478,15 @@ if ($totalRows_table_assignments > 0) {
 	        return ids;
 	    }
 
-	    // Maps an in-page anchor href (e.g. "#1234" for an entry number, or
-	    // "#table56" for the Judging Overview page's "View Details" links)
-	    // to the table id that owns it, or null if it's not one of those
-	    // (e.g. "#top", "#no-eval" - ordinary in-page UI anchors).
-	    function evalResolveTableId(frag) {
-	        var m = frag.match(/^table(\d+)$/);
-	        if (m) return parseInt(m[1], 10);
-	        if (evalEntryTableMap.hasOwnProperty(frag)) return evalEntryTableMap[frag];
-	        return null;
-	    }
-
 	    function evalBuildQueue() {
-	        var allIds = evalTableIds();
-	        var priorityIds = [];
-
-	        // Priority 1: tables referenced by the top-of-page alerts
-	        // (duplicate-judge-eval, draft-in-progress, mini-BOS mismatch,
-	        // assigned-score-mismatch, duplicate-place).
-	        $('#all-alerts a[href^="#"]').each(function() {
-	            var frag = decodeURIComponent($(this).attr('href').substring(1));
-	            var tableId = evalResolveTableId(frag);
-	            if (tableId && !evalPriority[tableId]) {
-	                evalPriority[tableId] = true;
-	                priorityIds.push(tableId);
-	            }
-	        });
-
-	        // Priority 3: everything else, in table-number order.
-	        var rest = [];
-	        for (var i = 0; i < allIds.length; i++) {
-	            if (!evalPriority[allIds[i]]) rest.push(allIds[i]);
-	        }
-
-	        evalQueue = priorityIds.concat(rest);
+	        evalQueue = evalTableIds();
 	    }
 
-	    // Priority 2: re-sort the non-alert portion of the queue by distance
-	    // from the current scroll position, on every scroll. Alert tables
-	    // (negative distance) always stay ahead of this - this only reorders
-	    // among the rest. Not a hard gate - everything still loads
-	    // eventually regardless of scrolling, this just changes the order.
+	    // Re-sort the queue by distance from the current scroll position, on
+	    // every scroll - whatever's nearest the viewport loads next. Not a
+	    // hard gate - everything still loads eventually regardless of
+	    // scrolling, this just changes the order.
 	    function evalDistanceFromView(tableId, viewTop) {
-	        if (evalPriority[tableId]) return -1;
 	        var el = $('#eval-table-detail-' + tableId);
 	        if (el.length === 0) return Number.MAX_VALUE;
 	        return Math.abs(el.offset().top - viewTop);
@@ -1535,13 +1501,10 @@ if ($totalRows_table_assignments > 0) {
 	    }
 
 	    function evalFragmentUrl(tableId) {
-	        // pathname+search, never .href - the anchor-click handler below
-	        // lets native in-page jumps proceed once a table is loaded, which
-	        // updates the URL bar with a "#1234"/"#table56" hash. .href would
-	        // include that hash ahead of the query params this appends,
-	        // which the server would then just treat as part of the fragment
-	        // and never see - silently breaking every fetch made after the
-	        // first anchor click.
+	        // pathname+search, never .href - a stray hash in the URL would
+	        // otherwise land ahead of the query params this appends, which
+	        // the server would just treat as part of the fragment and never
+	        // see, silently breaking the fetch.
 	        var url = window.location.pathname + window.location.search;
 	        url = url.replace(/([?&])(eval_shell|eval_table_id)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/\?&/, '?');
 	        var sep = (url.indexOf('?') === -1) ? '?' : '&';
@@ -1580,17 +1543,8 @@ if ($totalRows_table_assignments > 0) {
 	        // is for every entry that loaded with the initial page.
 	        container.find('.hide-loader, .modal-window-link').on('click', function() { $('#loader-submit').hide(); });
 
-	        if (evalPendingScroll && evalPendingScroll.tableId === tableId) {
-	            var anchor = evalPendingScroll.anchor;
-	            evalPendingScroll = null;
-	            setTimeout(function() {
-	                var target = $('a[name="' + anchor + '"]');
-	                if (target.length) $(window).scrollTop(target.offset().top - 70);
-	            }, 30);
-	        }
-
-	        evalLoadNext();
-	    };
+	evalLoadNext();
+    };
 
 	    function evalLoadTable(tableId) {
 
@@ -1605,8 +1559,7 @@ if ($totalRows_table_assignments > 0) {
 	            // that's what calls evalFragmentLoaded() above.
 	            $('#eval-table-detail-' + tableId).html(html);
 	        }).fail(function() {
-	            // Leave it loadable again - the background loop or a future
-	            // anchor click can retry it.
+	            // Leave it loadable again - the background loop will retry it.
 	            delete evalTableState[tableId];
 	            evalLoadNext();
 	        });
@@ -1629,22 +1582,6 @@ if ($totalRows_table_assignments > 0) {
 	            evalReorderByScroll();
 	        }, 400);
 	    });
-
-	    // Anchor-click interception: works regardless of load timing. If the
-	    // target table hasn't rendered yet, force an immediate out-of-order
-	    // load of just that table, then scroll once it's in.
-	    $(document).on('click', 'a[href^="#"]', function(e) {
-	        var frag = decodeURIComponent($(this).attr('href').substring(1));
-	        if (!frag) return;
-
-	        var tableId = evalResolveTableId(frag);
-	        if (!tableId) return; // not an entry/table anchor - leave native behavior alone
-	        if (evalTableState[tableId] === 'done') return; // already rendered - native jump works fine
-
-	        e.preventDefault();
-	        evalPendingScroll = { tableId: tableId, anchor: frag };
-	        evalLoadTable(tableId);
-	    });
 <?php } ?>
 	});
 
@@ -1663,7 +1600,7 @@ foreach ($date_submitted as $key => $value) {
 	$show_submitted += 1;
 	if ($show_submitted <=20) {
 		$submitted_date = getTimeZoneDateTime($_SESSION['prefsTimeZone'], $value['date_submitted'], $_SESSION['prefsDateFormat'],  $_SESSION['prefsTimeFormat'], "short", "date-time");
-		$latest_submitted_accordion .= sprintf("<li><a href=\"#%s\">%s</a> - %s%s: %s (%s) - Score: %s</li>",$value['brewJudgingNumber'],$value['brewJudgingNumber'],$value['brewCategorySort'],$value['brewSubCategory'],$value['brewStyle'],$submitted_date,$value['consensus_score']);
+		$latest_submitted_accordion .= sprintf("<li>%s - %s%s: %s (%s) - Score: %s</li>",$value['brewJudgingNumber'],$value['brewCategorySort'],$value['brewSubCategory'],$value['brewStyle'],$submitted_date,$value['consensus_score']);
 	}
 }
 
@@ -1676,7 +1613,7 @@ foreach ($date_submitted as $key => $value) {
 	$show_updated += 1;
 	if ($show_updated <=20) {
 		$updated_date = getTimeZoneDateTime($_SESSION['prefsTimeZone'], $value['date_updated'], $_SESSION['prefsDateFormat'], $_SESSION['prefsTimeFormat'], "short", "date-time");
-		$latest_updated_accordion .= sprintf("<li><a href=\"#%s\">%s</a> - %s%s: %s (%s) - Score: %s</li>",$value['brewJudgingNumber'],$value['brewJudgingNumber'],$value['brewCategorySort'],$value['brewSubCategory'],$value['brewStyle'],$updated_date,$value['consensus_score']);
+		$latest_updated_accordion .= sprintf("<li>%s - %s%s: %s (%s) - Score: %s</li>",$value['brewJudgingNumber'],$value['brewCategorySort'],$value['brewSubCategory'],$value['brewStyle'],$updated_date,$value['consensus_score']);
 	}
 }
 
@@ -1794,7 +1731,7 @@ if ($just_submitted_id > 0) {
 
 		$just_submitted_banner .= "<div class=\"alert alert-success alert-dismissible\" id=\"just-submitted-banner\">";
 		$just_submitted_banner .= "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\"><span aria-hidden=\"true\">&times;</span></button>";
-		$just_submitted_banner .= "<p><i class=\"fa fa-check-circle\"></i> <strong>".$evaluation_info_109."</strong> <a href=\"#".$just_submitted_number."\">".$just_submitted_number." &ndash; ".$just_submitted_style." ".h($row_just_submitted['brewStyle'])."</a></p>";
+		$just_submitted_banner .= "<p><i class=\"fa fa-check-circle\"></i> <strong>".$evaluation_info_109."</strong> ".$just_submitted_number." &ndash; ".$just_submitted_style." ".h($row_just_submitted['brewStyle'])."</p>";
 		$just_submitted_banner .= "<p class=\"mb-0\">".$label_your_score.": <strong>".h($row_just_submitted['total'])."</strong>";
 		$just_submitted_banner .= " &ndash; ".$label_your_assigned_score.": <strong>".((!empty($row_just_submitted['evalFinalScore'])) ? h($row_just_submitted['evalFinalScore']) : $label_none)."</strong></p>";
 		$just_submitted_banner .= "<p id=\"reconcile-waiting\" class=\"text-muted small\" style=\"margin-top:8px;\"><i class=\"fa fa-spinner fa-spin\"></i> ".$label_waiting_for_judges."</p>";
