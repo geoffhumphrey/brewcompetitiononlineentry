@@ -740,7 +740,7 @@ $brew_text_026 = "Egyéb erjesztés napokban.";
 $brewer_text_000 = "Kérjük, csak <em>egy</em> személy nevét adja meg.";
 $brewer_text_001 = "Válasszon egyet. Ez a kérdés szolgál az Ön azonosítására, ha elfelejtené jelszavát.";
 $brewer_text_003 = "A GABF Pro-Am főzési lehetőségre való jelentkezéshez AHA tagnak kell lennie.";
-$brewer_text_004 = "Adjon meg minden olyan információt, amelyről úgy gondolja, hogy a verseny szervezőjének, bíráló koordinátornak vagy a verseny személyzetének tudnia kell (pl. allergiák, speciális étrendi korlátozások, pólóméret stb.).";
+$brewer_text_004 = "Adjon meg minden olyan információt, amelyről úgy gondolja, hogy a verseny szervezőjének, bíráló koordinátornak vagy a verseny személyzetének tudnia kell (pl. preferált bírálótársak, a versenyben részt vevő házastárs vagy partner, pólóméret stb.).";
 $brewer_text_005 = "Nem alkalmazható";
 $brewer_text_006 = "Hajlandó és képes bírálóként szolgálni ezen a versenyen?";
 $brewer_text_007 = "Letette a BJCP mézbírálói vizsgát?";
@@ -2301,6 +2301,9 @@ $label_select_a_judge = "Válasszon egy bírálót...";
 $evaluation_info_110 = "Még nem küldtek be elektronikus értékelést.";
 $evaluation_info_111 = "Válasszon egy bírálót a beküldött értékeléseinek megtekintéséhez.";
 $evaluation_info_112 = "A kiválasztott bíráló nem található, vagy nincs elektronikus értékelése.";
+$label_diet_restrictions = "Étrendi korlátozások";
+$label_diet_yes = "Van étrendi korlátozásom";
+$brewer_text_059 = "Bírók, stewardok és személyzet számára kötelező. Válassza a Nincs lehetőséget, ha nincs étrendi korlátozása. Egyébként írja le azokat (allergia, vegetáriánus, gluténmentes stb.), hogy a szervező megtervezhesse az étkezéseket.";
 
 
 /**

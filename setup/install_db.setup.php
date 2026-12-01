@@ -153,6 +153,7 @@ if ($setup_free_access == TRUE) {
 			`brewerStewardLocation` mediumtext COLLATE utf8mb4_unicode_ci,
 			`brewerJudgeExp` varchar(25) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`brewerJudgeNotes` mediumtext COLLATE utf8mb4_unicode_ci,
+			`brewerDietRestrictions` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Judge/steward/staff dietary restrictions for meal planning - None or a free-text description.',
 			`brewerAssignment` TEXT COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`brewerJudgeWaiver` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`brewerAHA` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,

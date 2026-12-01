@@ -429,8 +429,47 @@ if (!$entrant_type_brewery) {
     </div>
 </section>
 <?php } // end if ($show_partners_orgs) ?>
+<?php
+// Independent of $show_partners_orgs (Pro Edition's unrelated industry-
+// affiliations toggle) - visibility is owned entirely by app.js/user.js
+// (same #judge-steward-notes pattern this section rides alongside: no
+// PHP-side display:none here, every show()/hide() call on that id in
+// those two files has a matching call on this one), not by anything
+// rendered here.
+$diet_restrictions_has_value = (($action == "edit") && (!empty($row_brewer['brewerDietRestrictions'])) && ($row_brewer['brewerDietRestrictions'] != "None"));
+?>
+<section id="judge-steward-diet">
+    <div class="form-group">
+        <label class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label"><?php echo $label_diet_restrictions ?? "Dietary Restrictions"; ?></label>
+        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+            <div class="radio">
+                <label>
+                    <input type="radio" name="brewerDietChoice" value="none" id="brewerDietChoice_0" onclick="toggleDietRestrictions(this)" <?php if (!$diet_restrictions_has_value) echo "CHECKED"; ?> /> <?php echo $label_none ?? "None"; ?>
+                </label>
+            </div>
+            <div class="radio">
+                <label>
+                    <input type="radio" name="brewerDietChoice" value="yes" id="brewerDietChoice_1" onclick="toggleDietRestrictions(this)" <?php if ($diet_restrictions_has_value) echo "CHECKED"; ?> /> <?php echo $label_diet_yes ?? "I have dietary restrictions"; ?>
+                </label>
+            </div>
+            <div id="diet-restrictions-text-group" style="margin-top:8px;<?php if (!$diet_restrictions_has_value) echo " display:none;"; ?>">
+                <textarea class="form-control" name="brewerDietRestrictions" id="brewerDietRestrictions" rows="2" required><?php if ($diet_restrictions_has_value) echo h($row_brewer['brewerDietRestrictions']); ?></textarea>
+            </div>
+            <span class="help-block"><?php echo $brewer_text_059 ?? "Required for judges, stewards, and staff. Choose None if you have no dietary restrictions. Otherwise describe them (allergies, vegetarian, gluten-free, and so on) so the organizer can plan meals."; ?></span>
+        </div>
+    </div>
+</section>
 <?php } // end if (!$entrant_type_brewery) ?>
 <script type="text/javascript">
+function toggleDietRestrictions(radio) {
+    if (radio.value === "yes") {
+        $("#diet-restrictions-text-group").fadeIn();
+    }
+    else {
+        $("#diet-restrictions-text-group").fadeOut();
+        $("#brewerDietRestrictions").val("");
+    }
+}
 /**
  * GitHub issue #1752: heads-up only - the authoritative check is server-side in
  * process_brewer_info.inc.php. This just warns before submit so a judge/steward isn't

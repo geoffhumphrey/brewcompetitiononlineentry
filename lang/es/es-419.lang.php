@@ -745,7 +745,7 @@ $brew_text_026 = "Otra fermentación en días.";
 $brewer_text_000 = "Por favor, ingresa solo <em>un</em> nombre de persona.";
 $brewer_text_001 = "Elige una. Esta pregunta se utilizará para verificar tu identidad en caso de que olvides tu contraseña.";
 $brewer_text_003 = "Para ser considerado para una oportunidad de elaboración de GABF Pro-Am, debes ser miembro de la AHA.";
-$brewer_text_004 = "Proporciona cualquier información que creas que el organizador de la competencia, el coordinador de jueces o el personal de la competencia debería conocer (por ejemplo, alergias, restricciones dietéticas especiales, talla de camiseta, etc.).";
+$brewer_text_004 = "Proporciona cualquier información que creas que el organizador de la competencia, el coordinador de jueces o el personal de la competencia debería conocer (por ejemplo, compañeros de cata preferidos, cónyuge o pareja involucrado en la competencia, talla de camiseta, etc.).";
 $brewer_text_005 = "No aplicable / Envío de entradas";
 $brewer_text_006 = "¿Estás dispuesto y calificado para servir como juez en esta competencia?";
 $brewer_text_007 = "¿Has aprobado el examen de Juez de Hidromieles BJCP?";
@@ -2319,6 +2319,9 @@ $label_select_a_judge = "Seleccione un juez...";
 $evaluation_info_110 = "Aún no se han enviado evaluaciones electrónicas.";
 $evaluation_info_111 = "Seleccione un juez para ver sus evaluaciones enviadas.";
 $evaluation_info_112 = "No se encontró el juez seleccionado o no tiene evaluaciones electrónicas.";
+$label_diet_restrictions = "Restricciones Alimentarias";
+$label_diet_yes = "Tengo restricciones alimentarias";
+$brewer_text_059 = "Obligatorio para jueces, asistentes y personal. Elige Ninguno si no tienes restricciones alimentarias. De lo contrario, descríbelas (alergias, vegetarianismo, sin gluten, etc.) para que el organizador pueda planificar las comidas.";
 
 
 /**

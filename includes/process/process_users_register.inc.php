@@ -209,6 +209,7 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 					'brewerStewardLocation' => blank_to_null($location_pref2),
 					'brewerJudgeExp' => blank_to_null($brewerJudgeExp),
 					'brewerJudgeNotes' => blank_to_null($brewerJudgeNotes),
+					'brewerDietRestrictions' => blank_to_null($brewerDietRestrictions),
 					'brewerJudgeWaiver' => blank_to_null($brewerJudgeWaiver),
 					'brewerAHA' => blank_to_null($brewerAHA),
 					'brewerMHP' => blank_to_null($brewerMHP),

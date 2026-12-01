@@ -487,6 +487,46 @@ foreach ($preserve_steward_locations_pb as $preserve_steward_location_pb) { ?>
         </div>
     </div>
 </section>
+<?php
+// Visibility is owned entirely by app.js/user.js (same #judge-steward-notes
+// pattern this section rides alongside: no PHP-side display:none here,
+// every show()/hide() call on that id in those two files has a matching
+// call on this one), not by anything rendered here.
+$diet_restrictions_has_value = (($action == "edit") && (!empty($row_brewer['brewerDietRestrictions'])) && ($row_brewer['brewerDietRestrictions'] != "None"));
+?>
+<section id="judge-steward-diet">
+    <div class="mb-3 row">
+        <label class="col-xs-12 col-sm-3 col-lg-2 col-form-label"><strong><?php echo $label_diet_restrictions; ?></strong></label>
+        <div class="col-xs-12 col-sm-9 col-lg-10">
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="brewerDietChoice" value="none" id="brewerDietChoice_0" onclick="toggleDietRestrictions(this)" <?php if (!$diet_restrictions_has_value) echo "checked"; ?>>
+                <label class="form-check-label" for="brewerDietChoice_0"><?php echo $label_none; ?></label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="brewerDietChoice" value="yes" id="brewerDietChoice_1" onclick="toggleDietRestrictions(this)" <?php if ($diet_restrictions_has_value) echo "checked"; ?>>
+                <label class="form-check-label" for="brewerDietChoice_1"><?php echo $label_diet_yes; ?></label>
+            </div>
+            <div id="diet-restrictions-text-group" class="mt-2" style="<?php if (!$diet_restrictions_has_value) echo "display:none;"; ?>">
+                <textarea class="form-control" name="brewerDietRestrictions" id="brewerDietRestrictions" rows="2" required><?php if ($diet_restrictions_has_value) echo h($row_brewer['brewerDietRestrictions']); ?></textarea>
+            </div>
+            <div class="help-block mt-1"><?php echo $brewer_text_059; ?></div>
+        </div>
+    </div>
+</section>
+<script type="text/javascript">
+function toggleDietRestrictions(radio) {
+    // Bootstrap's .d-none is !important, which fights jQuery's fade
+    // animation (it sets inline display progressively) - plain inline
+    // style, same as the BS3 twin, so fadeIn/fadeOut actually animate.
+    if (radio.value === "yes") {
+        $("#diet-restrictions-text-group").fadeIn();
+    }
+    else {
+        $("#diet-restrictions-text-group").fadeOut();
+        $("#brewerDietRestrictions").val("");
+    }
+}
+</script>
 <?php }
 /**
  * GitHub issue #1752: brewerJudgeWaiver isn't preserved here - it's a mandatory,

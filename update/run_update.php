@@ -6018,6 +6018,18 @@ if (!check_update("brewBottlesCounted", $prefix."brewing")) {
 
 }
 
+if (!check_update("brewerDietRestrictions", $prefix."brewer")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `brewerDietRestrictions` varchar(255) NULL DEFAULT NULL COMMENT 'Judge/steward/staff dietary restrictions for meal planning - \"None\" or a free-text description.';", $prefix."brewer");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added a dedicated Dietary Restrictions field for judges, stewards, and staff.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Dietary Restrictions column NOT added to the brewer table.</li>";
+		$error_count++;
+	}
+
+}
+
 if (!check_update("evalDraft", $prefix."evaluation")) {
 
 	$sql = sprintf("ALTER TABLE `%s` ADD `evalDraft` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'draft/autosave flag - excluded from scoring tallies.';", $prefix."evaluation");

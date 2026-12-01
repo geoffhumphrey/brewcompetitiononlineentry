@@ -5336,7 +5336,9 @@ function get_all_judges_analytics_stats() {
 		// so the page can highlight specifically which factor(s) triggered
 		// the flag, not just that the row was flagged.
 		$words_flagged = (($avg_words > 0) && ($judge_avg_words <= ($avg_words * 0.7)));
+		$words_flagged_beyond = (($avg_words > 0) && ($judge_avg_words >= ($avg_words * 1.3)));
 		$duration_flagged = (($avg_duration !== null) && ($judge_avg_duration !== null) && ($judge_avg_duration <= ($avg_duration * 0.7)));
+		$duration_flagged_beyond = (($avg_duration !== null) && ($judge_avg_duration !== null) && ($judge_avg_duration >= ($avg_duration * 1.3)));
 
 		$result['judges'][] = array(
 			"uid" => $uid,
@@ -5345,9 +5347,11 @@ function get_all_judges_analytics_stats() {
 			"avg_words" => round($judge_avg_words, 1),
 			"words_delta_pct" => $words_delta_pct,
 			"words_flagged" => $words_flagged,
+			"words_flagged_beyond" => $words_flagged_beyond,
 			"avg_duration_sec" => ($judge_avg_duration !== null) ? round($judge_avg_duration) : null,
 			"duration_delta_pct" => $duration_delta_pct,
 			"duration_flagged" => $duration_flagged,
+			"duration_flagged_beyond" => $duration_flagged_beyond,
 			"flagged" => ($words_flagged || $duration_flagged)
 		);
 	}

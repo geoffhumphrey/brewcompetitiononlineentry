@@ -1559,8 +1559,19 @@ if ($totalRows_table_assignments > 0) {
 	            // that's what calls evalFragmentLoaded() above.
 	            $('#eval-table-detail-' + tableId).html(html);
 	        }).fail(function() {
-	            // Leave it loadable again - the background loop will retry it.
+	            // Already spliced out of evalQueue above, so the background
+	            // loop has nothing left to retry on its own - this table
+	            // would otherwise sit on "Loading..." forever with no way
+	            // out short of a full page refresh. Show a manual retry
+	            // button instead.
 	            delete evalTableState[tableId];
+	            $('#eval-table-detail-' + tableId).html(
+	                '<div class="eval-table-loading text-center text-danger" style="padding:25px 10px;">' +
+	                '<i class="fa fa-exclamation-triangle fa-2x"></i><br>' +
+	                '<small>This table failed to load.</small><br>' +
+	                '<button type="button" class="btn btn-sm btn-default eval-table-retry" data-table-id="' + tableId + '" style="margin-top:8px;"><i class="fa fa-refresh"></i> Retry</button>' +
+	                '</div>'
+	            );
 	            evalLoadNext();
 	        });
 
@@ -1581,6 +1592,13 @@ if ($totalRows_table_assignments > 0) {
 	            evalScrollTimer = null;
 	            evalReorderByScroll();
 	        }, 400);
+	    });
+
+	    $(document).on('click', '.eval-table-retry', function(e) {
+	        e.preventDefault();
+	        var tableId = parseInt($(this).data('table-id'), 10);
+	        $('#eval-table-detail-' + tableId).html('<div class="eval-table-loading text-center text-muted" style="padding:25px 10px;"><i class="fa fa-spinner fa-spin fa-2x"></i><br><small>Retrying...</small></div>');
+	        evalLoadTable(tableId);
 	    });
 <?php } ?>
 	});

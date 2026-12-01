@@ -740,7 +740,7 @@ $brew_text_026 = "Autre fermentation en jours.";
 $brewer_text_000 = "Veuillez entrer uniquement <em>un</em> nom de personne.";
 $brewer_text_001 = "Choisissez l'une. Cette question sera utilisée pour vérifier votre identité en cas d'oubli de votre mot de passe.";
 $brewer_text_003 = "La saisie n'accepte que des caractères numériques. Pour être pris en compte pour une opportunité de brassage GABF Pro-Am, vous devez être membre de l'AHA.";
-$brewer_text_004 = "Fournissez toutes les informations que vous pensez que l'organisateur de la compétition, le coordinateur des juges ou le personnel de la compétition devrait connaître (par exemple, allergies, restrictions alimentaires spéciales, taille de chemise, etc.).";
+$brewer_text_004 = "Fournissez toutes les informations que vous pensez que l'organisateur de la compétition, le coordinateur des juges ou le personnel de la compétition devrait connaître (par exemple, partenaires de dégustation préférés, conjoint(e) ou partenaire impliqué(e) dans la compétition, taille de chemise, etc.).";
 $brewer_text_005 = "Non applicable";
 $brewer_text_006 = "Êtes-vous disposé et qualifié pour servir en tant que juge dans cette compétition ?";
 $brewer_text_007 = "Avez-vous réussi l'examen de juge de bière BJCP ?";
@@ -2320,6 +2320,9 @@ $label_select_a_judge = "Sélectionnez un juge...";
 $evaluation_info_110 = "Aucune évaluation électronique n'a encore été soumise.";
 $evaluation_info_111 = "Sélectionnez un juge pour voir ses évaluations soumises.";
 $evaluation_info_112 = "Le juge sélectionné n'a pas été trouvé ou n'a aucune évaluation électronique.";
+$label_diet_restrictions = "Restrictions Alimentaires";
+$label_diet_yes = "J'ai des restrictions alimentaires";
+$brewer_text_059 = "Obligatoire pour les juges, les stewards et le personnel. Choisissez Aucune si vous n'avez pas de restrictions alimentaires. Sinon, décrivez-les (allergies, végétarisme, sans gluten, etc.) afin que l'organisateur puisse planifier les repas.";
 
 
 /**

@@ -739,7 +739,7 @@ $brew_text_026 = "Outra fermentação em dias.";
 $brewer_text_000 = "Por favor digite apenas <em> um </em> nome da pessoa.";
 $brewer_text_001 = "Escolha uma. Esta questão será usada para verificar sua identidade caso você esqueça sua senha.";
 $brewer_text_003 = "Para ser considerado para uma oportunidade GABF Pro-Am você deve ser um membro da AHA.";
-$brewer_text_004 = "Forneça qualquer informação que você acredite que o organizador da competição deva conhecer (por exemplo, alergias, restrições alimentares especiais, tamanho da camisa, etc.)";
+$brewer_text_004 = "Forneça qualquer informação que você acredite que o organizador da competição, o coordenador de jurados ou a equipe da competição deva saber (por exemplo, parceiros de julgamento preferidos, cônjuge ou parceiro envolvido na competição, tamanho da camisa, etc.).";
 $brewer_text_005 = "Não Aplicável";
 $brewer_text_006 = "Você está disposto e qualificado para servir como juiz nesta competição?";
 $brewer_text_007 = "Você passou no exame BJCP Mead Judge?";
@@ -2307,6 +2307,9 @@ $label_select_a_judge = "Selecione um jurado...";
 $evaluation_info_110 = "Nenhuma avaliação eletrônica foi enviada ainda.";
 $evaluation_info_111 = "Selecione um jurado para ver suas avaliações enviadas.";
 $evaluation_info_112 = "O jurado selecionado não foi encontrado ou não possui avaliações eletrônicas.";
+$label_diet_restrictions = "Restrições Alimentares";
+$label_diet_yes = "Tenho restrições alimentares";
+$brewer_text_059 = "Obrigatório para jurados, stewards e equipe. Escolha Nenhuma se você não tiver restrições alimentares. Caso contrário, descreva-as (alergias, vegetarianismo, sem glúten, etc.) para que o organizador possa planejar as refeições.";
 
 
 /**

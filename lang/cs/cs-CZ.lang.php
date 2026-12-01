@@ -700,7 +700,7 @@ $brew_text_026 = "Délka dalšího kvašení ve dnech.";
 $brewer_text_000 = "Prosím, zadejte jméno pouze <em>jedné</em> osoby.";
 $brewer_text_001 = "Zvolte jednu z otázek. Tato otázka bude použita pro ověření vaší identity když zapomente heslo.";
 $brewer_text_003 = "Abyste mohli být vybráni na GABF Pro-Am brewing opportunity, musíte být členem AHA.";
-$brewer_text_004 = "Uveďte jakékoli informace, které si myslíte, že by měl organizátor, koordinátor degustátorů nebo personál vědět (např. alergie, speciální výživové požadavky, velikost trička atd.).";
+$brewer_text_004 = "Uveďte jakékoli informace, které si myslíte, že by měl organizátor, koordinátor degustátorů nebo personál vědět (např. preferovaní partneři pro degustaci, manžel/manželka nebo partner zapojený do soutěže, velikost trička atd.).";
 $brewer_text_005 = "Nepoužije se";
 $brewer_text_006 = "Chcete se účastnit jako degustátor a máte na to dostatečnou kvalifikaci?";
 $brewer_text_007 = "Absolvovali jste zkoušku BJCP Mead Judge?";
@@ -2240,6 +2240,9 @@ $label_select_a_judge = "Vyberte rozhodčího...";
 $evaluation_info_110 = "Zatím nebylo odesláno žádné elektronické hodnocení.";
 $evaluation_info_111 = "Vyberte rozhodčího pro zobrazení jeho odeslaných hodnocení.";
 $evaluation_info_112 = "Vybraný rozhodčí nebyl nalezen nebo nemá žádná elektronická hodnocení.";
+$label_diet_restrictions = "Stravovací omezení";
+$label_diet_yes = "Mám stravovací omezení";
+$brewer_text_059 = "Povinné pro degustátory, pořadatele (stewardy) a personál. Zvolte Žádné, pokud nemáte žádná stravovací omezení. Jinak je popište (alergie, vegetariánství, bezlepková strava apod.), aby mohl organizátor naplánovat stravování.";
 
 
 /**

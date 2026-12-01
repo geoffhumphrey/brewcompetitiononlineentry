@@ -66,10 +66,10 @@ function judging_analytics_format_duration($seconds) {
 			<tr class="<?php if ($judge['flagged']) echo "warning"; ?>">
 				<td><?php if (session_pref_enabled('jPrefsJudgeStats', 'Y')) echo "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=judge_view&amp;bid=".$judge['uid']."\" data-toggle=\"tooltip\" title=\"Review this judge's evaluations.\">".h($judge['name'])."</a>"; else echo h($judge['name']); if ($judge['flagged']) echo " <i class=\"fa fa-exclamation-triangle text-danger\" data-toggle=\"tooltip\" title=\"30%+ below the competition average on word count and/or scoring time.\"></i>"; ?></td>
 				<td><?php echo (int)$judge['eval_count']; ?></td>
-				<td<?php if ($judge['words_flagged']) echo " class=\"text-danger\" style=\"font-weight:bold;\""; ?>><?php echo h($judge['avg_words']); ?></td>
-				<td<?php if ($judge['words_flagged']) echo " class=\"text-danger\" style=\"font-weight:bold;\""; ?>><?php echo ($judge['words_delta_pct'] !== null) ? h($judge['words_delta_pct'])."%" : "<span class=\"text-muted\">&mdash;</span>"; ?></td>
-				<td<?php if ($judge['duration_flagged']) echo " class=\"text-danger\" style=\"font-weight:bold;\""; ?>><?php echo ($judge['avg_duration_sec'] !== null) ? h(judging_analytics_format_duration($judge['avg_duration_sec'])) : "<span class=\"text-muted\">&mdash;</span>"; ?></td>
-				<td<?php if ($judge['duration_flagged']) echo " class=\"text-danger\" style=\"font-weight:bold;\""; ?>><?php echo ($judge['duration_delta_pct'] !== null) ? h($judge['duration_delta_pct'])."%" : "<span class=\"text-muted\">&mdash;</span>"; ?></td>
+				<td<?php if ($judge['words_flagged']) echo " class=\"text-danger\" style=\"font-weight:bold;\""; elseif ($judge['words_flagged_beyond']) echo " class=\"text-success\" style=\"font-weight:bold;\""; ?>><?php echo h($judge['avg_words']); ?></td>
+				<td<?php if ($judge['words_flagged']) echo " class=\"text-danger\" style=\"font-weight:bold;\""; elseif ($judge['words_flagged_beyond']) echo " class=\"text-success\" style=\"font-weight:bold;\""; ?>><?php echo ($judge['words_delta_pct'] !== null) ? h($judge['words_delta_pct'])."%" : "<span class=\"text-muted\">&mdash;</span>"; ?></td>
+				<td<?php if ($judge['duration_flagged']) echo " class=\"text-danger\" style=\"font-weight:bold;\""; elseif ($judge['duration_flagged_beyond']) echo " class=\"text-success\" style=\"font-weight:bold;\""; ?>><?php echo ($judge['avg_duration_sec'] !== null) ? h(judging_analytics_format_duration($judge['avg_duration_sec'])) : "<span class=\"text-muted\">&mdash;</span>"; ?></td>
+				<td<?php if ($judge['duration_flagged']) echo " class=\"text-danger\" style=\"font-weight:bold;\""; elseif ($judge['duration_flagged_beyond']) echo " class=\"text-success\" style=\"font-weight:bold;\""; ?>><?php echo ($judge['duration_delta_pct'] !== null) ? h($judge['duration_delta_pct'])."%" : "<span class=\"text-muted\">&mdash;</span>"; ?></td>
 			</tr>
 			<?php } ?>
 		</tbody>

@@ -743,7 +743,7 @@ $brew_text_026 = "Other fermentation in days.";
 $brewer_text_000 = "Please enter only <em>one</em> person's name.";
 $brewer_text_001 = "Choose one. This question will be used to verify your identity should you forget your password.";
 $brewer_text_003 = "To be considered for a GABF Pro-Am brewing opportunity you must be an AHA member.";
-$brewer_text_004 = "Provide any information that you believe the competition organiser, judge coordinator, or competition staff should know (e.g., allergies, special dietary restrictions, shirt size, etc.).";
+$brewer_text_004 = "Provide any information that you believe the competition organiser, judge coordinator, or competition staff should know (e.g., preferred judging partners, spouse or partner involved in the competition, shirt size, etc.).";
 $brewer_text_005 = "Not Applicable";
 $brewer_text_006 = "Are you willing and qualified to serve as a judge in this competition?";
 $brewer_text_007 = "Have you passed the BJCP Mead Judge exam?";
@@ -2304,6 +2304,9 @@ $label_select_a_judge = "Select a judge...";
 $evaluation_info_110 = "No electronic evaluations have been submitted yet.";
 $evaluation_info_111 = "Select a judge to view their submitted evaluations.";
 $evaluation_info_112 = "The selected judge was not found or has no electronic evaluations.";
+$label_diet_restrictions = "Dietary Restrictions";
+$label_diet_yes = "I have dietary restrictions";
+$brewer_text_059 = "Required for judges, stewards, and staff. Choose None if you have no dietary restrictions. Otherwise describe them (allergies, vegetarian, gluten-free, and so on) so the organiser can plan meals.";
 
 
 /**

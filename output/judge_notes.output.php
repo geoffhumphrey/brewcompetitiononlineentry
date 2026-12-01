@@ -16,7 +16,7 @@ include (LIB.'output.lib.php');
 if ($go == "org_notes") {
 ?>
 <div class="page-header">
-	<h1><?php echo sprintf("%s %s",$_SESSION['contestName'],$label_org_notes); ?></h1>
+	<h1><?php echo sprintf("%s %s / %s",$_SESSION['contestName'],$label_org_notes, $label_diet_restrictions); ?></h1>
 </div>
 <?php if ($totalRows_brewer > 0) { ?>
 <p class="lead"><?php echo $output_text_014; ?></p>
@@ -32,6 +32,7 @@ if ($go == "org_notes") {
 		"bProcessing" : false,
 		"aoColumns": [
 			{ "asSorting": [  ] },
+			{ "asSorting": [  ] },
 			{ "asSorting": [  ] }
 			]
 		} );
@@ -41,17 +42,22 @@ if ($go == "org_notes") {
 <thead>
 <tr>
 	<th><?php echo $label_name; ?></th>
-	<th><?php echo $label_org_notes; ?></th>
+	<th width="30%"><?php echo $label_diet_restrictions; ?></th>
+	<th width="50%"><?php echo $label_org_notes; ?></th>
 </tr>
 </thead>
 <tbody>
-<?php 
+<?php
 foreach ($rows_brewer as $row_brewer) {
-	if (!empty($row_brewer['brewerJudgeNotes'])) {
+	$diet_restrictions = (!empty($row_brewer['brewerDietRestrictions'])) ? $row_brewer['brewerDietRestrictions'] : "";
+	$has_org_notes = !empty($row_brewer['brewerJudgeNotes']);
+	$has_diet_restrictions = (($diet_restrictions != "") && ($diet_restrictions != "None"));
+	if ($has_org_notes || $has_diet_restrictions) {
 ?>
 <tr>
 	<td><?php echo $row_brewer['brewerLastName'].", ".$row_brewer['brewerFirstName']; ?></td>
-	<td><?php echo $row_brewer['brewerJudgeNotes']; ?></td>
+	<td><?php if ($has_diet_restrictions) echo $diet_restrictions; elseif ($diet_restrictions == "None") echo $label_none; ?></td>
+	<td><?php if ($has_org_notes) echo $row_brewer['brewerJudgeNotes']; ?></td>
 </tr>
 <?php }
 } ?>
