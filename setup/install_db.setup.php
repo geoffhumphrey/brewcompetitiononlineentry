@@ -962,6 +962,7 @@ if ($setup_free_access == TRUE) {
 			`brewStyleTags` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`brewStyleComEx` mediumtext COLLATE utf8mb4_unicode_ci,
 			`brewStyleEntry` mediumtext COLLATE utf8mb4_unicode_ci,
+			`brewStyleGuidelineSections` text COLLATE utf8mb4_unicode_ci COMMENT 'JSON-encoded full official guideline sections (keys vary by body); NULL falls back to brewStyleInfo/ComEx/Entry.',
 			PRIMARY KEY (`id`)
 			) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;
 			", $prefix."styles");

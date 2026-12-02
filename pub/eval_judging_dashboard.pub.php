@@ -34,7 +34,18 @@ if (TESTING) {
 	}
 	else $chosen_style_set = $_SESSION['prefsStyleSet'];
 
-	$db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entries['brewCategorySort'], $row_entries['brewSubCategory']));
+	// AABC2025 is itself a cascade: cider styles are tagged AABC2025, everything
+	// else is still tagged AABC2022 (see constants.inc.php's own AABC2025 cascade
+	// condition). Cider's numbering was fully reused/renumbered for 2025 (the same
+	// group/num that held an old AABC2022 cider style can hold a different AABC2025
+	// one), so a plain version OR can match the wrong, superseded row (reintroducing
+	// exactly the wrong-row risk noted above) - disambiguate by brewStyleType via
+	// style_set_cascade_where(), same as its own AABC2025 condition.
+	if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+		list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+		$db_conn->where("(".$cascade_where.") AND brewStyleGroup = ? AND brewStyleNum = ?", array_merge($cascade_params, array($row_entries['brewCategorySort'], $row_entries['brewSubCategory'])));
+	}
+	else $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entries['brewCategorySort'], $row_entries['brewSubCategory']));
 	$row_style = $db_conn->getOne ($prefix."styles", null, "brewStyleType");
 
 	$add_link_full = $base_url."index.php?section=evaluation&amp;go=scoresheet&amp;action=add&amp;filter=".$tbl_id."&amp;sort=1&amp;id=".$row_entries['id'];

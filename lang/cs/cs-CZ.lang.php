@@ -2243,6 +2243,24 @@ $evaluation_info_112 = "Vybraný rozhodčí nebyl nalezen nebo nemá žádná el
 $label_diet_restrictions = "Stravovací omezení";
 $label_diet_yes = "Mám stravovací omezení";
 $brewer_text_059 = "Povinné pro degustátory, pořadatele (stewardy) a personál. Zvolte Žádné, pokud nemáte žádná stravovací omezení. Jinak je popište (alergie, vegetariánství, bezlepková strava apod.), aby mohl organizátor naplánovat stravování.";
+$label_style_guide = "Stylový průvodce";
+$label_search = "Hledat";
+$label_reset_to_this_entry = "Obnovit na styl tohoto vzorku";
+$label_guidelines_not_available = "Pro tento styl nejsou k dispozici žádné pokyny.";
+$label_view_official_guideline = "Zobrazit oficiální pokyny";
+$label_category_introduction = "Úvod do kategorie";
+$label_vital_statistics = "Základní parametry";
+$label_search_or_select_style = "Vyhledejte nebo vyberte styl...";
+$label_double_encoding_cleanup = "Oprava duplicitního kódování";
+$double_encoding_text_001 = "Některé záznamy ve vaší databázi mohou obsahovat zbytky dvojitě nebo trojitě zakódovaných znaků z dříve opravené chyby zobrazení (například ampersand zobrazený jako &amp;amp; místo &amp;). Nejprve proveďte kontrolu, abyste zjistili, co je postiženo, a poté spusťte opravu, pokud něco najdete. Kontrola i oprava zahrnují aktuální soutěž i všechny archivované soutěže, jednu po druhé.";
+$label_scan_for_affected_data = "Zkontrolovat postižená data";
+$label_run_cleanup_tool = "Spustit nástroj pro opravu";
+$label_live_competition_data = "Data aktuální soutěže";
+$double_encoding_text_002 = "Nebyla nalezena žádná dvojitě zakódovaná data.";
+$double_encoding_text_003 = "Kontroluje se...";
+$double_encoding_text_004 = "Opravuje se...";
+$double_encoding_text_005 = "Hotovo.";
+$label_rows_fixed = "Opravené řádky";
 
 
 /**

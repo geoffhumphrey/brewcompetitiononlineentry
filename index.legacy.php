@@ -152,6 +152,7 @@ include (SECTIONS.'alerts.sec.php');
                 if ($go == "styles") include (ADMIN.'styles.admin.php');
                 if ($go == "styles_import") include (ADMIN.'styles_import.admin.php');
                 if ($go == "archive") include (ADMIN.'archive.admin.php');
+                if ($go == "double_encoding") include (ADMIN.'double_encoding.admin.php');
                 if ($go == "make_admin") include (ADMIN.'make_admin.admin.php');
                 if ($go == "contest_info") include (ADMIN.'competition_info.admin.php');
                 if ($go == "preferences") include (ADMIN.'site_preferences.admin.php');

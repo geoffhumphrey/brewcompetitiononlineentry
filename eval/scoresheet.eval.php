@@ -209,12 +209,28 @@ if ($action == "add") {
 
     else $chosen_style_set = $_SESSION['prefsStyleSet'];
 
-    // A custom style is tagged with the literal active style set at creation time
-    // (process_styles.inc.php), never with the cider-only BJCP2025 exception applied
-    // above - so a custom (non-cider) style added while BJCP2025 was active never
-    // matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
-    // as the already-correct lookup in process_brewing.inc.php.
-    $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory']));
+    if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+      // AABC2025 is itself a cascade, same idea as BJCP2025/BJCP2026 above, but
+      // split by style type rather than category letter: cider styles are tagged
+      // AABC2025, everything else is still tagged AABC2022 (see constants.inc.php's
+      // own AABC2025 cascade condition). Unlike BJCP's cascades, brewStyleGroup/
+      // brewStyleNum CAN collide between the two versions here - cider was fully
+      // renumbered for 2025 and reuses the same group/num space the old AABC2022
+      // cider styles used (e.g. group 20 num 01 is "New World Cider" under AABC2022
+      // but "Common Cider" under AABC2025) - so this must disambiguate by
+      // brewStyleType, same as style_set_cascade_where()'s own AABC2025 condition,
+      // not just OR the two version strings together.
+      list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+      $db_conn->where("(".$cascade_where.") AND brewStyleGroup = ? AND brewStyleNum = ?", array_merge($cascade_params, array($row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory'])));
+    }
+    else {
+      // A custom style is tagged with the literal active style set at creation time
+      // (process_styles.inc.php), never with the cider-only BJCP2025 exception applied
+      // above - so a custom (non-cider) style added while BJCP2025 was active never
+      // matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
+      // as the already-correct lookup in process_brewing.inc.php.
+      $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory']));
+    }
     $style_query_pending = true;
   }
 
@@ -446,6 +462,39 @@ if ($entry_found) {
 
   $entry_info_html .= "</div>";
   $entry_info_html .= "</div>";
+
+  if (style_guidelines_lookup_supported($_SESSION['prefsStyleSet'])) {
+
+    $entry_info_html .= "<button id=\"guidelines-tab-btn\" type=\"button\" class=\"btn btn-default btn-sm\" data-toggle=\"modal\" data-target=\"#style-guidelines-modal\"><i class=\"fa fa-book\"></i> ".$label_style_guide."</button>";
+
+    $entry_info_html .= "<div class=\"modal fade\" id=\"style-guidelines-modal\" tabindex=\"-1\" role=\"dialog\">";
+    $entry_info_html .= "<div class=\"modal-dialog modal-lg\" role=\"document\">";
+    $entry_info_html .= "<div class=\"modal-content\">";
+    $entry_info_html .= "<div class=\"modal-header\">";
+    $entry_info_html .= "<button type=\"button\" class=\"close\" data-dismiss=\"modal\"><span aria-hidden=\"true\">&times;</span></button>";
+    $entry_info_html .= "<h4 class=\"modal-title\">".$label_style_guide."</h4>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "<div class=\"modal-body\">";
+    $entry_info_html .= "<select id=\"guidelines-style-select\" class=\"form-control mb-2\"></select>";
+    $entry_info_html .= "<button id=\"guidelines-reset-btn\" type=\"button\" class=\"btn btn-link btn-sm\" style=\"padding-left:0;\">".$label_reset_to_this_entry."</button>";
+    $entry_info_html .= "<div id=\"guidelines-loading\" class=\"text-center text-muted\"><i class=\"fa fa-spinner fa-spin\"></i></div>";
+    $entry_info_html .= "<div id=\"guidelines-content\" style=\"display:none;\"></div>";
+    $entry_info_html .= "<div id=\"guidelines-error\" class=\"alert alert-warning\" style=\"display:none;\">".$label_guidelines_not_available."</div>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "<div class=\"modal-footer\">";
+    $entry_info_html .= "<button type=\"button\" class=\"btn btn-danger\" data-dismiss=\"modal\">".$label_close."</button>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "</div>";
+
+    $entry_info_html .= "<script>";
+    $entry_info_html .= "var guidelinesEntryStyleId = ".(int)$row_style['id'].";";
+    $entry_info_html .= "var guidelinesAjaxUrl = \"".htmlspecialchars($base_url, ENT_QUOTES, 'UTF-8')."ajax/style_guidelines.ajax.php\";";
+    $entry_info_html .= "var guidelinesLabelOfficialLink = \"".htmlspecialchars($label_view_official_guideline, ENT_QUOTES, 'UTF-8')."\";";
+    $entry_info_html .= "</script>";
+
+  }
 
   if (!empty($row_entry_info['brewInfo'])) {
     $entry_info_html .= "<div class=\"row bcoem-admin-element\">";
@@ -1550,3 +1599,131 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
     </div>
   </div>
 </div>
+<?php if (style_guidelines_lookup_supported($_SESSION['prefsStyleSet'])) { ?>
+<script>
+  if (typeof guidelinesAjaxUrl !== 'undefined') {
+
+    var guidelinesIndexLoaded = false;
+    var guidelinesTomSelect = null;
+
+    function guidelinesEscapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // official_link is DB-sourced (brewStyleLink) for most rows - restrict to http(s)
+    // before ever rendering it as an href, on top of escaping it like any other
+    // attribute value. Blocks a javascript: URI even if the column's own value were
+    // ever corrupted, which quote-escaping alone wouldn't catch.
+    function guidelinesIsSafeUrl(url) {
+      return /^https?:\/\//i.test(url);
+    }
+
+    function guidelinesRenderStyle(data) {
+      var html = '';
+      var titlePrefix = (!data.no_numbering && data.code) ? guidelinesEscapeHtml(data.code) + ' - ' : '';
+      html += '<h4>' + titlePrefix + guidelinesEscapeHtml(data.name) + '</h4>';
+      if (data.category) html += '<p class="text-muted">' + guidelinesEscapeHtml(data.category) + '</p>';
+
+      $.each(data.sections, function(i, section) {
+        html += '<h5>' + guidelinesEscapeHtml(section.label) + '</h5>';
+        html += '<p>' + section.text + '</p>';
+      });
+
+      var vs = data.vital_stats;
+      if (vs) {
+        html += '<table class="table table-bordered table-condensed">';
+        html += '<tr><th>OG</th><th>FG</th><th>ABV</th><th>IBU</th><th>Color</th></tr>';
+        html += '<tr><td>' + vs.og + '</td><td>' + vs.fg + '</td><td>' + vs.abv + '</td><td>' + vs.ibu + '</td><td>' + (vs.color_html || vs.color) + '</td></tr>';
+        html += '</table>';
+      }
+
+      if (data.official_link && guidelinesIsSafeUrl(data.official_link)) {
+        html += '<p><a href="' + guidelinesEscapeHtml(data.official_link) + '" target="_blank" rel="noopener">' + guidelinesEscapeHtml(guidelinesLabelOfficialLink) + ' <i class="fa fa-external-link"></i></a></p>';
+      }
+
+      $('#guidelines-content').html(html).show();
+      $('#guidelines-error').hide();
+      $('#guidelines-loading').hide();
+    }
+
+    function guidelinesLoadStyle(id) {
+      $('#guidelines-loading').show();
+      $('#guidelines-content').hide();
+      $('#guidelines-error').hide();
+      $.ajax({
+        url: guidelinesAjaxUrl,
+        data: { action: 'style', id: id },
+        dataType: 'json'
+      }).done(function(resp) {
+        if (resp.status == 1) guidelinesRenderStyle(resp.data);
+        else {
+          $('#guidelines-loading').hide();
+          $('#guidelines-error').show();
+        }
+      }).fail(function() {
+        $('#guidelines-loading').hide();
+        $('#guidelines-error').show();
+      });
+    }
+
+    function guidelinesSetSelectValue(id) {
+      if (guidelinesTomSelect) guidelinesTomSelect.setValue(id, true);
+      else $('#guidelines-style-select').val(id);
+    }
+
+    function guidelinesInitSelect() {
+      $.ajax({
+        url: guidelinesAjaxUrl,
+        data: { action: 'index' },
+        dataType: 'json'
+      }).done(function(resp) {
+        if (resp.status != 1) return;
+
+        var byCategory = {};
+        $.each(resp.data, function(i, item) {
+          if (!byCategory[item.category]) byCategory[item.category] = [];
+          byCategory[item.category].push(item);
+        });
+
+        var $select = $('#guidelines-style-select');
+        $.each(byCategory, function(category, items) {
+          var $group = $('<optgroup>').attr('label', category);
+          $.each(items, function(i, item) {
+            $group.append($('<option>').val(item.id).text((item.code ? item.code + ' - ' : '') + item.name));
+          });
+          $select.append($group);
+        });
+
+        // This page can be reached either via the judge's own direct
+        // "evaluation" section (Tom Select loaded) or via an admin filling
+        // in a scoresheet on a judge's behalf under the "admin" section
+        // (Tom Select NOT loaded there) - upgrade only if present, degrade
+        // gracefully to the plain <select> built above otherwise.
+        if (typeof TomSelect !== 'undefined') {
+          guidelinesTomSelect = new TomSelect('#guidelines-style-select', { maxOptions: null });
+        }
+
+        guidelinesSetSelectValue(guidelinesEntryStyleId);
+        guidelinesIndexLoaded = true;
+      });
+    }
+
+    $('#style-guidelines-modal').on('show.bs.modal', function() {
+      if (!guidelinesIndexLoaded) guidelinesInitSelect();
+      guidelinesLoadStyle(guidelinesEntryStyleId);
+    });
+
+    $(document).on('change', '#guidelines-style-select', function() {
+      var val = $(this).val();
+      if (val) guidelinesLoadStyle(val);
+    });
+
+    $(document).on('click', '#guidelines-reset-btn', function() {
+      guidelinesSetSelectValue(guidelinesEntryStyleId);
+      guidelinesLoadStyle(guidelinesEntryStyleId);
+    });
+
+  }
+</script>
+<?php } ?>

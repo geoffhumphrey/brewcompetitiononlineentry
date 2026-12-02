@@ -2307,6 +2307,24 @@ $evaluation_info_112 = "The selected judge was not found or has no electronic ev
 $label_diet_restrictions = "Dietary Restrictions";
 $label_diet_yes = "I have dietary restrictions";
 $brewer_text_059 = "Required for judges, stewards, and staff. Choose None if you have no dietary restrictions. Otherwise describe them (allergies, vegetarian, gluten-free, and so on) so the organiser can plan meals.";
+$label_style_guide = "Style Guide";
+$label_search = "Search";
+$label_reset_to_this_entry = "Reset to This Entry's Style";
+$label_guidelines_not_available = "Guidelines not available for this style.";
+$label_view_official_guideline = "View Official Guideline";
+$label_category_introduction = "Category introduction";
+$label_vital_statistics = "Vital Statistics";
+$label_search_or_select_style = "Search or select a style...";
+$label_double_encoding_cleanup = "Double-Encoding Cleanup";
+$double_encoding_text_001 = "Some entries in your database may have leftover double- or triple-encoded characters from a previously-fixed display bug (for example, an ampersand showing as &amp;amp; instead of &amp;). Scan to see what's affected, then run the cleanup if anything is found. Both the scan and the fix cover the live competition and every archived competition, one at a time.";
+$label_scan_for_affected_data = "Scan for Affected Data";
+$label_run_cleanup_tool = "Run Cleanup Tool";
+$label_live_competition_data = "Live competition data";
+$double_encoding_text_002 = "No double-encoded data was found.";
+$double_encoding_text_003 = "Scanning...";
+$double_encoding_text_004 = "Fixing...";
+$double_encoding_text_005 = "Done.";
+$label_rows_fixed = "Rows Fixed";
 
 
 /**

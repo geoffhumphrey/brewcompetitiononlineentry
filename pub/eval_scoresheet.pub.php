@@ -11,6 +11,8 @@ $scoresheet_version = "";
 $entry_not_found = "";
 $header_elements = "";
 $sticky_score_tally = "";
+$guidelines_toggle_btn = "";
+$guidelines_offcanvas_html = "";
 $eval_nav_buttons = "";
 $eval_score = 0;
 $eval_prevent_edit = FALSE;
@@ -210,12 +212,28 @@ if ($action == "add") {
 
     else $chosen_style_set = $_SESSION['prefsStyleSet'];
 
-    // A custom style is tagged with the literal active style set at creation time
-    // (process_styles.inc.php), never with the cider-only BJCP2025 exception applied
-    // above - so a custom (non-cider) style added while BJCP2025 was active never
-    // matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
-    // as the already-correct lookup in process_brewing.inc.php.
-    $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory']));
+    if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+      // AABC2025 is itself a cascade, same idea as BJCP2025/BJCP2026 above, but
+      // split by style type rather than category letter: cider styles are tagged
+      // AABC2025, everything else is still tagged AABC2022 (see constants.inc.php's
+      // own AABC2025 cascade condition). Unlike BJCP's cascades, brewStyleGroup/
+      // brewStyleNum CAN collide between the two versions here - cider was fully
+      // renumbered for 2025 and reuses the same group/num space the old AABC2022
+      // cider styles used (e.g. group 20 num 01 is "New World Cider" under AABC2022
+      // but "Common Cider" under AABC2025) - so this must disambiguate by
+      // brewStyleType, same as style_set_cascade_where()'s own AABC2025 condition,
+      // not just OR the two version strings together.
+      list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+      $db_conn->where("(".$cascade_where.") AND brewStyleGroup = ? AND brewStyleNum = ?", array_merge($cascade_params, array($row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory'])));
+    }
+    else {
+      // A custom style is tagged with the literal active style set at creation time
+      // (process_styles.inc.php), never with the cider-only BJCP2025 exception applied
+      // above - so a custom (non-cider) style added while BJCP2025 was active never
+      // matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
+      // as the already-correct lookup in process_brewing.inc.php.
+      $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory']));
+    }
     $style_table = $prefix."styles";
     $query_style = TRUE;
   }
@@ -462,6 +480,54 @@ if ($entry_found) {
   $entry_info_html .= "</div>";
   $entry_info_html .= "</div>";
 
+  // Style Guidelines Flyout - mirrors the fork's own pub/eval_scoresheet.pub.php
+  // implementation (fixed side tab -> push-aside offcanvas on desktop, FAB ->
+  // bottom sheet on mobile, Tom Select rendered to body with its own
+  // positioning/scroll-lock/centering), adapted only where our data shape
+  // differs: lookup by id (not a BJCP-style code string - our index spans 4
+  // bodies, not just BJCP), sections as an ordered [{label,text}] list (not a
+  // fixed keyed object), and already-formatted vital stats (no run-on
+  // sentence to parse).
+  if (style_guidelines_lookup_supported($_SESSION['prefsStyleSet'])) {
+
+    // The tooltip trigger lives on an inner <span>, not the button itself -
+    // the button already uses data-bs-toggle="offcanvas" for its click
+    // behavior, and an element can only carry one data-bs-toggle value.
+    // This reuses invoke.js's existing generic [data-bs-toggle="tooltip"]
+    // auto-init (js_source/invoke.js) rather than a bespoke init call.
+    $guidelines_toggle_btn = '<button id="guidelines-tab-btn" type="button" class="btn d-print-none" data-bs-toggle="offcanvas" data-bs-target="#style-guidelines-offcanvas" aria-controls="style-guidelines-offcanvas" aria-label="'.h($label_style_guide).'"><span data-bs-toggle="tooltip" data-bs-placement="right" title="'.h($label_style_guide).'" style="display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;"><i class="fa fa-book fa-lg p-2"></i></span></button>';
+
+    $guidelines_offcanvas_html  = "\n<!-- Style Guidelines Offcanvas -->\n";
+    $guidelines_offcanvas_html .= '<div class="offcanvas offcanvas-start d-print-none" data-bs-scroll="true" data-bs-backdrop="false" tabindex="-1" id="style-guidelines-offcanvas" aria-labelledby="style-guidelines-offcanvas-label">';
+    $guidelines_offcanvas_html .= '<button type="button" id="guidelines-collapse-tab" class="guidelines-collapse-tab" data-bs-dismiss="offcanvas" title="'.h($label_style_guide).'" aria-label="'.h($label_style_guide).'"><i class="fa fa-chevron-left guidelines-collapse-icon-side"></i><i class="fa fa-chevron-down guidelines-collapse-icon-bottom"></i></button>';
+    $guidelines_offcanvas_html .= '<div class="offcanvas-header border-bottom">';
+    $guidelines_offcanvas_html .= '<div class="w-100">';
+    $guidelines_offcanvas_html .= '<h5 class="offcanvas-title mb-2" id="style-guidelines-offcanvas-label"><i class="fa fa-book me-2 text-teal"></i>'.$label_style_guide.'</h5>';
+    $guidelines_offcanvas_html .= '<div class="d-flex gap-2 align-items-center">';
+    $guidelines_offcanvas_html .= '<div class="flex-grow-1">';
+    $guidelines_offcanvas_html .= '<select id="guidelines-style-select" placeholder="'.h($label_search).'&hellip;"></select>';
+    $guidelines_offcanvas_html .= '</div>';
+    $guidelines_offcanvas_html .= '<button id="guidelines-reset-btn" type="button" class="btn btn-sm btn-outline-teal flex-shrink-0" title="'.h($label_reset_to_this_entry).'"><i class="fa fa-undo"></i></button>';
+    $guidelines_offcanvas_html .= '</div>';
+    $guidelines_offcanvas_html .= '</div>';
+    $guidelines_offcanvas_html .= '</div>';
+    $guidelines_offcanvas_html .= '<div class="offcanvas-body" id="guidelines-offcanvas-body">';
+    $guidelines_offcanvas_html .= '<div id="guidelines-loading" class="text-center py-5"><i class="fa fa-spinner fa-spin fa-2x text-secondary"></i></div>';
+    $guidelines_offcanvas_html .= '<div id="guidelines-content" class="d-none"></div>';
+    $guidelines_offcanvas_html .= '<div id="guidelines-error" class="d-none alert alert-warning"><i class="fa fa-exclamation-triangle me-2"></i>'.$label_guidelines_not_available.'</div>';
+    $guidelines_offcanvas_html .= '</div>';
+    $guidelines_offcanvas_html .= '</div>';
+    $guidelines_offcanvas_html .= '<script>';
+    $guidelines_offcanvas_html .= 'var guidelinesEntryStyleId = '.(int)$row_style['id'].';';
+    $guidelines_offcanvas_html .= 'var guidelinesAjaxUrl = "'.htmlspecialchars($base_url, ENT_QUOTES, 'UTF-8').'ajax/style_guidelines.ajax.php";';
+    $guidelines_offcanvas_html .= 'var guidelinesLabelOfficialLink = "'.htmlspecialchars($label_view_official_guideline, ENT_QUOTES, 'UTF-8').'";';
+    $guidelines_offcanvas_html .= 'var guidelinesLabelCategoryIntro = "'.htmlspecialchars($label_category_introduction, ENT_QUOTES, 'UTF-8').'";';
+    $guidelines_offcanvas_html .= 'var guidelinesLabelVitalStats = "'.htmlspecialchars($label_vital_statistics, ENT_QUOTES, 'UTF-8').'";';
+    $guidelines_offcanvas_html .= 'var guidelinesLabelColor = "'.htmlspecialchars($label_color, ENT_QUOTES, 'UTF-8').'";';
+    $guidelines_offcanvas_html .= 'var guidelinesLabelSearchPlaceholder = "'.htmlspecialchars($label_search_or_select_style, ENT_QUOTES, 'UTF-8').'";';
+    $guidelines_offcanvas_html .= '</script>';
+
+  }
 
   if (!empty($row_entry_info['brewInfo'])) {
     $entry_info_html .= "<div class=\"row mb-3\">";
@@ -1089,7 +1155,9 @@ echo $header_elements;
 if (!empty($scoresheet_version)) echo "<h2>".$scoresheet_version."</h2>"; 
 echo $eval_nav_buttons;
 if ($entry_found) echo $sticky_score_tally;
-echo $entry_info_html; 
+if ($entry_found && !empty($guidelines_toggle_btn)) echo $guidelines_toggle_btn;
+echo $entry_info_html;
+if ($entry_found && !empty($guidelines_offcanvas_html)) echo $guidelines_offcanvas_html;
 if ($entry_found) {
 ?>
 
@@ -1612,3 +1680,699 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
     });
   });
 </script>
+
+<?php if (style_guidelines_lookup_supported($_SESSION['prefsStyleSet'])) { ?>
+<script>
+  /* ---- Style Guidelines Flyout ---- */
+  if (typeof guidelinesAjaxUrl !== 'undefined') {
+
+    // Reserve left gutter for the open tab so it never covers the scoresheet
+    document.body.classList.add('guidelines-flyout-available');
+
+    var guidelinesTomSelect = null;
+    var guidelinesIndexLoaded = false;
+    // Style currently shown in the guidelines panel (starts as the entry being judged)
+    var guidelinesCurrentId = guidelinesEntryStyleId;
+    var guidelinesMobileMq = window.matchMedia('(max-width: 991.98px)');
+
+    function syncGuidelinesOffcanvasPlacement() {
+      var el = document.getElementById('style-guidelines-offcanvas');
+      if (!el || el.classList.contains('show')) return; // don't swap while open
+      var mobile = guidelinesMobileMq.matches;
+      el.classList.toggle('offcanvas-start', !mobile);
+      el.classList.toggle('offcanvas-bottom', mobile);
+      el.setAttribute('data-bs-backdrop', mobile ? 'true' : 'false');
+      document.body.classList.toggle('guidelines-flyout-mobile', mobile);
+    }
+    syncGuidelinesOffcanvasPlacement();
+    if (guidelinesMobileMq.addEventListener) guidelinesMobileMq.addEventListener('change', syncGuidelinesOffcanvasPlacement);
+    else if (guidelinesMobileMq.addListener) guidelinesMobileMq.addListener(syncGuidelinesOffcanvasPlacement);
+
+    function guidelinesEscapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // official_link is DB-sourced (brewStyleLink) for most rows - restrict to http(s)
+    // before ever rendering it as an href, on top of escaping it like any other
+    // attribute value. Blocks a javascript: URI even if the column's own value were
+    // ever corrupted, which quote-escaping alone wouldn't catch.
+    function guidelinesIsSafeUrl(url) {
+      return /^https?:\/\//i.test(url);
+    }
+
+    function renderGuidelineStyle(data) {
+      var html = '';
+      var titlePrefix = (!data.no_numbering && data.code) ? guidelinesEscapeHtml(data.code) + ' – ' : '';
+      html += '<div class="guidelines-style-title">' + titlePrefix + guidelinesEscapeHtml(data.name) + '</div>';
+      html += '<div class="guidelines-category-label">' + guidelinesEscapeHtml(data.category) + (data.style_set ? ' &bull; ' + guidelinesEscapeHtml(data.style_set) : '') + '</div>';
+
+      // The "Category" entry (when present) is BCOEM's own category/style-set
+      // intro paragraph - render it the same way the fork renders its
+      // category_description: a collapsible toggle, not a plain section.
+      $.each(data.sections, function(i, section) {
+        if (section.label === 'Category') {
+          html += '<div class="mb-2">';
+          html += '<a class="guidelines-intro-toggle text-decoration-none small" data-bs-toggle="collapse" href="#guidelines-category-intro" role="button" aria-expanded="false" aria-controls="guidelines-category-intro">';
+          html += '<i class="fa fa-chevron-right me-1 guidelines-intro-chevron"></i>' + guidelinesEscapeHtml(guidelinesLabelCategoryIntro);
+          html += '</a>';
+          html += '<div class="collapse" id="guidelines-category-intro">';
+          html += '<div class="alert alert-teal py-2 px-3 mt-2 mb-0" style="font-size:.82rem;">' + section.text + '</div>';
+          html += '</div>';
+          html += '</div>';
+        }
+        else if (section.label === 'Commercial Examples') {
+          html += '<div class="guidelines-section-heading">' + guidelinesEscapeHtml(section.label) + '</div>';
+          html += '<div class="guidelines-examples guidelines-section-text">' + section.text + '</div>';
+        }
+        else if (section.label === 'Tags') {
+          html += '<div class="guidelines-tags mt-2"><i class="fa fa-tag me-1"></i>' + section.text + '</div>';
+        }
+        else {
+          html += '<div class="guidelines-section-heading">' + guidelinesEscapeHtml(section.label) + '</div>';
+          html += '<div class="guidelines-section-text">' + section.text + '</div>';
+        }
+      });
+
+      var vs = data.vital_stats;
+      if (vs) {
+        html += '<div class="guidelines-section-heading">' + guidelinesEscapeHtml(guidelinesLabelVitalStats) + '</div>';
+        html += '<dl class="guidelines-vitals-grid mb-0">';
+        html += '<dt>OG</dt><dd>' + vs.og + '</dd>';
+        html += '<dt>FG</dt><dd>' + vs.fg + '</dd>';
+        html += '<dt>ABV</dt><dd>' + vs.abv + '</dd>';
+        html += '<dt>IBU</dt><dd>' + vs.ibu + '</dd>';
+        html += '<dt>' + guidelinesEscapeHtml(guidelinesLabelColor) + '</dt><dd>' + (vs.color_html || vs.color) + '</dd>';
+        html += '</dl>';
+      }
+
+      if (data.official_link && guidelinesIsSafeUrl(data.official_link)) {
+        html += '<p class="mt-3"><a href="' + guidelinesEscapeHtml(data.official_link) + '" target="_blank" rel="noopener">' + guidelinesEscapeHtml(guidelinesLabelOfficialLink) + ' <i class="fa fa-external-link"></i></a></p>';
+      }
+
+      return html;
+    }
+
+    function showGuidelinesLoading() {
+      $('#guidelines-loading').removeClass('d-none');
+      $('#guidelines-content').addClass('d-none').html('');
+      $('#guidelines-error').addClass('d-none');
+    }
+
+    function showGuidelinesContent(html) {
+      $('#guidelines-loading').addClass('d-none');
+      $('#guidelines-content').removeClass('d-none').html(html);
+      $('#guidelines-error').addClass('d-none');
+    }
+
+    function showGuidelinesError() {
+      $('#guidelines-loading').addClass('d-none');
+      $('#guidelines-content').addClass('d-none').html('');
+      $('#guidelines-error').removeClass('d-none');
+    }
+
+    function loadGuidelinesStyle(id) {
+      showGuidelinesLoading();
+      $.ajax({
+        url: guidelinesAjaxUrl,
+        method: 'GET',
+        data: { action: 'style', id: id },
+        dataType: 'json',
+        success: function(resp) {
+          if (resp && resp.status == 1 && resp.data) showGuidelinesContent(renderGuidelineStyle(resp.data));
+          else showGuidelinesError();
+        },
+        error: function() { showGuidelinesError(); }
+      });
+    }
+
+    function initGuidelinesSelect(indexData) {
+      var byCategory = {};
+      $.each(indexData, function(i, item) {
+        if (!byCategory[item.category]) byCategory[item.category] = [];
+        byCategory[item.category].push(item);
+      });
+
+      var optGroups = [];
+      var options = [];
+      $.each(byCategory, function(category, items) {
+        optGroups.push({ value: category, label: category });
+        $.each(items, function(i, item) {
+          options.push({ value: item.id, text: (item.code ? item.code + ' – ' : '') + item.name, optgroup: category });
+        });
+      });
+
+      // TomSelect is already loaded on the public/judge template this page
+      // uses - upgrade to it if present, but degrade gracefully to the
+      // plain <option>s already on the <select> if this page is ever
+      // reached from a template that doesn't load it (e.g. an admin
+      // filling in a scoresheet on a judge's behalf).
+      if (typeof TomSelect === 'undefined') {
+        var $select = $('#guidelines-style-select');
+        $.each(byCategory, function(category, items) {
+          var $group = $('<optgroup>').attr('label', category);
+          $.each(items, function(i, item) {
+            $group.append($('<option>').val(item.id).text((item.code ? item.code + ' – ' : '') + item.name));
+          });
+          $select.append($group);
+        });
+        $select.val(guidelinesEntryStyleId);
+        return;
+      }
+
+      if (!guidelinesCurrentId) guidelinesCurrentId = guidelinesEntryStyleId;
+      var guidelinesBlurTimer = null;
+
+      function clearGuidelinesSearchBox(ts) {
+        if (!ts) return;
+        if (guidelinesBlurTimer) {
+          clearTimeout(guidelinesBlurTimer);
+          guidelinesBlurTimer = null;
+        }
+        if (ts.items.length) {
+          guidelinesCurrentId = ts.getValue() || guidelinesCurrentId;
+          ts.clear(true);
+        }
+        ts.setTextboxValue('');
+        ts.refreshOptions(false);
+      }
+
+      function positionGuidelinesDropdown(ts) {
+        if (!ts || !ts.dropdown || !ts.control) return;
+        var rect = ts.control.getBoundingClientRect();
+        var available = window.innerHeight - rect.bottom - 12;
+        var maxH = Math.min(320, Math.max(180, available));
+
+        ts.dropdown.classList.add('guidelines-style-dropdown');
+        ts.dropdown.style.position = 'fixed';
+        ts.dropdown.style.top = Math.round(rect.bottom) + 'px';
+        ts.dropdown.style.left = Math.round(rect.left) + 'px';
+        ts.dropdown.style.width = Math.round(rect.width) + 'px';
+        ts.dropdown.style.height = maxH + 'px';
+        ts.dropdown.style.maxHeight = maxH + 'px';
+        ts.dropdown.style.overflow = 'hidden';
+        ts.dropdown.style.zIndex = '1060';
+        ts.dropdown.style.display = 'flex';
+        ts.dropdown.style.flexDirection = 'column';
+
+        var content = ts.dropdown_content || ts.dropdown.querySelector('.ts-dropdown-content');
+        if (content) {
+          content.style.flex = '1 1 auto';
+          content.style.height = maxH + 'px';
+          content.style.maxHeight = maxH + 'px';
+          content.style.overflowY = 'scroll';
+          content.style.overflowX = 'hidden';
+          content.style.webkitOverflowScrolling = 'touch';
+        }
+      }
+
+      function getGuidelinesDropdownScroller(ts) {
+        return ts.dropdown_content || (ts.dropdown && ts.dropdown.querySelector('.ts-dropdown-content')) || ts.dropdown;
+      }
+
+      function scrollGuidelinesDropdownToCurrent(ts) {
+        var id = guidelinesCurrentId || guidelinesEntryStyleId;
+        if (!ts || !id) return;
+        if (ts.control_input && ts.control_input.value) return;
+
+        var opt = ts.getOption(id);
+        if (!opt) return;
+
+        ts._guidelinesIgnoreScrollClose = true;
+        try { ts.setActiveOption(opt, false); } catch (e) { ts.setActiveOption(opt); }
+
+        var scroller = getGuidelinesDropdownScroller(ts);
+        if (scroller) {
+          var optRect = opt.getBoundingClientRect();
+          var scrollerRect = scroller.getBoundingClientRect();
+          var currentOffset = optRect.top - scrollerRect.top + scroller.scrollTop;
+          var target = currentOffset - (scroller.clientHeight / 2) + (opt.offsetHeight / 2);
+          scroller.scrollTop = Math.max(0, Math.min(target, scroller.scrollHeight - scroller.clientHeight));
+        }
+
+        var prev = ts.dropdown.querySelectorAll('.guidelines-current-option');
+        for (var i = 0; i < prev.length; i++) prev[i].classList.remove('guidelines-current-option');
+        opt.classList.add('guidelines-current-option');
+
+        setTimeout(function() { ts._guidelinesIgnoreScrollClose = false; }, 50);
+      }
+
+      function bindGuidelinesDropdownScrollLock(ts) {
+        if (ts._guidelinesWheelTrap) return;
+
+        ts._guidelinesWheelTrap = function(e) {
+          var scroller = getGuidelinesDropdownScroller(ts);
+          if (scroller) scroller.scrollTop += e.deltaY;
+          e.preventDefault();
+          e.stopPropagation();
+        };
+        ts._guidelinesOutsideScrollClose = function(e) {
+          if (!ts.isOpen) return;
+          if (ts._guidelinesIgnoreScrollClose) return;
+          if (ts.dropdown && (ts.dropdown === e.target || ts.dropdown.contains(e.target))) return;
+          if (ts.control && (ts.control === e.target || ts.control.contains(e.target))) return;
+          ts.close();
+        };
+
+        ts.dropdown.addEventListener('wheel', ts._guidelinesWheelTrap, { passive: false });
+        window.addEventListener('wheel', ts._guidelinesOutsideScrollClose, { capture: true, passive: true });
+        window.addEventListener('touchmove', ts._guidelinesOutsideScrollClose, { capture: true, passive: true });
+        window.addEventListener('scroll', ts._guidelinesOutsideScrollClose, { capture: true, passive: true });
+      }
+
+      function unbindGuidelinesDropdownScrollLock(ts) {
+        if (!ts) return;
+        if (ts._guidelinesWheelTrap && ts.dropdown) ts.dropdown.removeEventListener('wheel', ts._guidelinesWheelTrap);
+        if (ts._guidelinesOutsideScrollClose) {
+          window.removeEventListener('wheel', ts._guidelinesOutsideScrollClose, { capture: true });
+          window.removeEventListener('touchmove', ts._guidelinesOutsideScrollClose, { capture: true });
+          window.removeEventListener('scroll', ts._guidelinesOutsideScrollClose, { capture: true });
+        }
+        ts._guidelinesWheelTrap = null;
+        ts._guidelinesOutsideScrollClose = null;
+      }
+
+      guidelinesTomSelect = new TomSelect('#guidelines-style-select', {
+        options: options,
+        optgroups: optGroups,
+        optgroupField: 'optgroup',
+        searchField: ['text'],
+        maxItems: 1,
+        maxOptions: null,
+        placeholder: guidelinesLabelSearchPlaceholder,
+        allowEmptyOption: false,
+        selectOnTab: true,
+        closeAfterSelect: true,
+        hideSelected: false,
+        dropdownParent: 'body',
+        onChange: function(val) {
+          if (val) {
+            guidelinesCurrentId = val;
+            loadGuidelinesStyle(val);
+          }
+        },
+        onFocus: function() { clearGuidelinesSearchBox(this); },
+        onDropdownOpen: function() {
+          var self = this;
+          clearGuidelinesSearchBox(self);
+          positionGuidelinesDropdown(self);
+          bindGuidelinesDropdownScrollLock(self);
+          requestAnimationFrame(function() {
+            positionGuidelinesDropdown(self);
+            scrollGuidelinesDropdownToCurrent(self);
+            requestAnimationFrame(function() { scrollGuidelinesDropdownToCurrent(self); });
+          });
+        },
+        onDropdownClose: function() { unbindGuidelinesDropdownScrollLock(this); },
+        onType: function() {
+          positionGuidelinesDropdown(this);
+          if (!this.control_input.value) scrollGuidelinesDropdownToCurrent(this);
+        },
+        onBlur: function() {
+          var self = this;
+          if (guidelinesBlurTimer) clearTimeout(guidelinesBlurTimer);
+          guidelinesBlurTimer = setTimeout(function() {
+            guidelinesBlurTimer = null;
+            if (self.isFocused || self.isOpen) return;
+            if (!self.getValue() && guidelinesCurrentId) self.setValue(guidelinesCurrentId, true);
+          }, 150);
+        },
+        render: {
+          option: function(data, escape) { return '<div>' + escape(data.text) + '</div>'; },
+          item: function(data, escape) { return '<div>' + escape(data.text) + '</div>'; }
+        }
+      });
+
+      guidelinesTomSelect.setValue(guidelinesEntryStyleId, true);
+
+      window.addEventListener('resize', function() {
+        if (guidelinesTomSelect && guidelinesTomSelect.isOpen) positionGuidelinesDropdown(guidelinesTomSelect);
+      });
+    }
+
+    var guidelinesOffcanvasEl = document.getElementById('style-guidelines-offcanvas');
+    if (guidelinesOffcanvasEl) {
+      guidelinesOffcanvasEl.addEventListener('show.bs.offcanvas', function() {
+        document.body.classList.add('guidelines-panel-open');
+        if (!guidelinesIndexLoaded) {
+          guidelinesIndexLoaded = true;
+          $.ajax({
+            url: guidelinesAjaxUrl,
+            method: 'GET',
+            data: { action: 'index' },
+            dataType: 'json',
+            success: function(resp) {
+              if (resp && resp.status == 1 && resp.data) {
+                initGuidelinesSelect(resp.data);
+                loadGuidelinesStyle(guidelinesEntryStyleId);
+              } else showGuidelinesError();
+            },
+            error: function() { showGuidelinesError(); }
+          });
+        }
+      });
+      guidelinesOffcanvasEl.addEventListener('hide.bs.offcanvas', function() {
+        document.body.classList.remove('guidelines-panel-open');
+      });
+    }
+
+    $('#guidelines-reset-btn').on('click', function() {
+      guidelinesCurrentId = guidelinesEntryStyleId;
+      if (guidelinesTomSelect) guidelinesTomSelect.setValue(guidelinesEntryStyleId, true);
+      loadGuidelinesStyle(guidelinesEntryStyleId);
+    });
+
+  } /* end guidelines flyout */
+</script>
+
+<style type="text/css">
+/* Style Guidelines Flyout */
+:root {
+  --guidelines-panel-width: 400px;
+  --guidelines-tab-width: 46px;
+  --guidelines-tab-gutter: 12px;
+  --guidelines-collapse-tab-width: 28px;
+  --guidelines-panel-buffer: 12px;
+  --guidelines-nav-offset: 56px;
+  --guidelines-footer-offset: 56px;
+}
+
+/* #main-content is a .container-xxl - it stays fluid (edge to edge, no
+   centering margin) through the whole lg/xl range and only gains its own
+   natural side margins at xxl (1400px+). The open panel's reserved gutter
+   is sized to match the panel's own width exactly (no overlap either way),
+   so narrowing the panel here is what actually shrinks the gutter - at
+   xxl and up there's width to spare, so the panel stays full size there. */
+@media (min-width: 992px) and (max-width: 1399.98px) {
+  :root {
+    --guidelines-panel-width: 320px;
+  }
+}
+
+body.guidelines-flyout-available #main-content {
+  transition: padding-left .3s ease;
+}
+body.guidelines-flyout-available #sticky-home {
+  transition: margin-left .3s ease;
+}
+
+#guidelines-tab-btn {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2000;
+  background: #004D40;
+  color: #fff;
+  border-radius: 0 6px 6px 0;
+  padding: 14px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--guidelines-tab-width);
+  box-shadow: 2px 0 8px rgba(0,0,0,.25);
+  border: none;
+}
+#guidelines-tab-btn:hover,
+#guidelines-tab-btn:focus {
+  background: #00695C;
+  color: #fff;
+}
+/* Bootstrap's own .tooltip default z-index (1080) sits below the tab
+   button's 2000 - raise it so the tooltip always draws on top of its
+   own trigger. */
+.tooltip {
+  z-index: 2010;
+}
+.guidelines-collapse-icon-bottom {
+  display: none;
+}
+
+#style-guidelines-offcanvas {
+  top: var(--guidelines-nav-offset);
+  bottom: var(--guidelines-footer-offset);
+  height: auto;
+  width: var(--guidelines-panel-width);
+  max-width: 92vw;
+  border-right: 1px solid rgba(0,0,0,.12);
+  border-top: 1px solid rgba(0,0,0,.08);
+  border-bottom: 1px solid rgba(0,0,0,.08);
+  box-shadow: 2px 0 12px rgba(0,0,0,.08);
+  overflow: visible;
+}
+#style-guidelines-offcanvas .offcanvas-header {
+  overflow: visible;
+}
+#style-guidelines-offcanvas .offcanvas-body {
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: none;
+}
+body > .ts-dropdown.guidelines-style-dropdown {
+  z-index: 1060;
+  overflow: hidden !important;
+}
+body > .ts-dropdown.guidelines-style-dropdown .ts-dropdown-content {
+  overflow-y: scroll !important;
+  overscroll-behavior: contain;
+}
+body > .ts-dropdown .option.guidelines-current-option {
+  font-weight: 600;
+  background-color: #E0F2F1;
+  color: #004D40;
+}
+
+.guidelines-collapse-tab {
+  position: absolute;
+  top: 50%;
+  right: -28px;
+  transform: translateY(-50%);
+  z-index: 1046;
+  width: 28px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid rgba(0,0,0,.12);
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+  background: #004D40;
+  color: #fff;
+  box-shadow: 2px 0 8px rgba(0,0,0,.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.guidelines-collapse-tab:hover,
+.guidelines-collapse-tab:focus {
+  background: #00695C;
+  color: #fff;
+  outline: none;
+}
+
+@media (min-width: 992px) {
+  body.guidelines-panel-open #guidelines-tab-btn {
+    display: none;
+  }
+  body.guidelines-panel-open #sticky-home {
+    margin-left: calc(var(--guidelines-panel-width) + var(--guidelines-collapse-tab-width) + var(--guidelines-panel-buffer));
+  }
+}
+
+/* #main-content/#salutation>section are .container-xxl, which is edge to
+   edge (no centering margin) through this whole range - reserve the
+   panel's full footprint as padding, plus a small buffer so the collapse
+   tab (which itself peeks past the panel's own right edge) never clips
+   the container. */
+@media (min-width: 992px) and (max-width: 1399.98px) {
+  body.guidelines-panel-open #main-content,
+  body.guidelines-panel-open #salutation > section {
+    padding-left: calc(var(--guidelines-panel-width) + var(--guidelines-collapse-tab-width) + var(--guidelines-panel-buffer));
+    transition: padding-left .3s ease;
+  }
+}
+
+/* >=1400px: .container-xxl caps at 1320px and centers itself via
+   margin-left:auto, so it already carries (100vw - 1320px) / 2 of left
+   margin before this rule ever runs. Adding the panel's full width as
+   padding on top of that double-reserves space (that's what produced a
+   much bigger combined offset than intended at wide viewports) - only
+   add whatever's left over beyond the margin Bootstrap already gives it,
+   plus the same small buffer for the collapse tab. */
+@media (min-width: 1400px) {
+  body.guidelines-panel-open #main-content,
+  body.guidelines-panel-open #salutation > section {
+    padding-left: max(0px, calc(var(--guidelines-panel-width) + var(--guidelines-collapse-tab-width) + var(--guidelines-panel-buffer) - ((100vw - 1320px) / 2)));
+    transition: padding-left .3s ease;
+  }
+}
+
+@media (max-width: 991.98px) {
+  body.guidelines-panel-open #main-content,
+  body.guidelines-panel-open #sticky-home {
+    padding-left: 0;
+    margin-left: 0;
+  }
+
+  #guidelines-tab-btn {
+    left: auto;
+    right: 22px;
+    top: auto;
+    bottom: calc(100px + 2.75rem + 10px);
+    transform: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    box-shadow: 0 4px 14px rgba(0,0,0,.28);
+  }
+  body.guidelines-panel-open #guidelines-tab-btn {
+    display: none;
+  }
+
+  #style-guidelines-offcanvas.offcanvas-bottom {
+    top: auto;
+    bottom: var(--guidelines-footer-offset);
+    left: 0;
+    right: 0;
+    height: min(85vh, calc(100vh - var(--guidelines-nav-offset) - var(--guidelines-footer-offset) - 8px));
+    max-height: min(85vh, calc(100vh - var(--guidelines-nav-offset) - var(--guidelines-footer-offset) - 8px));
+    width: 100%;
+    max-width: 100%;
+    border-right: none;
+    border-bottom: none;
+    border-top: 1px solid rgba(0,0,0,.1);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(0,0,0,.18);
+    overflow: visible;
+  }
+
+  .guidelines-collapse-tab {
+    top: 8px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: 48px;
+    height: 28px;
+    border: none;
+    border-radius: 999px;
+    background: #E0F2F1;
+    color: #004D40;
+    box-shadow: none;
+  }
+  .guidelines-collapse-tab:hover,
+  .guidelines-collapse-tab:focus {
+    background: #B2DFDB;
+    color: #004D40;
+  }
+  .guidelines-collapse-icon-side {
+    display: none;
+  }
+  .guidelines-collapse-icon-bottom {
+    display: inline-block;
+    font-size: .85rem;
+  }
+  #style-guidelines-offcanvas .offcanvas-header {
+    padding-top: 1.75rem;
+  }
+}
+.btn-outline-teal {
+  color: #004D40;
+  border-color: #004D40;
+}
+.btn-outline-teal:hover {
+  background: #004D40;
+  color: #fff;
+}
+.guidelines-section-heading {
+  font-size: .8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #004D40;
+  border-bottom: 1px solid #B2DFDB;
+  padding-bottom: 4px;
+  margin-top: 1.25rem;
+  margin-bottom: .4rem;
+}
+.guidelines-section-text {
+  font-size: .88rem;
+  line-height: 1.55;
+  color: #212529;
+}
+.guidelines-vitals-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  font-size: .82rem;
+  margin-top: .35rem;
+}
+.guidelines-vitals-grid dt {
+  font-weight: 600;
+  color: #004D40;
+}
+.guidelines-vitals-grid dd {
+  margin: 0;
+}
+.guidelines-style-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #004D40;
+}
+.guidelines-category-label {
+  font-size: .78rem;
+  color: #555;
+  margin-bottom: .6rem;
+}
+.guidelines-intro-toggle {
+  color: #004D40;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+.guidelines-intro-toggle:hover {
+  color: #00695C;
+}
+.guidelines-intro-toggle .guidelines-intro-chevron {
+  transition: transform .15s ease;
+  width: 1em;
+  text-align: center;
+}
+.guidelines-intro-toggle[aria-expanded="true"] .guidelines-intro-chevron {
+  transform: rotate(90deg);
+}
+.guidelines-tags {
+  font-size: .75rem;
+  color: #666;
+  margin-top: .5rem;
+}
+.guidelines-examples {
+  font-size: .8rem;
+  font-style: italic;
+}
+#style-guidelines-offcanvas .offcanvas-header .flex-grow-1 {
+  min-width: 0;
+}
+#style-guidelines-offcanvas .ts-wrapper {
+  min-width: 0;
+  width: 100%;
+}
+#style-guidelines-offcanvas .ts-control {
+  font-size: .85rem;
+  flex-wrap: nowrap !important;
+  overflow: hidden;
+  align-items: center;
+}
+#style-guidelines-offcanvas .ts-control .item {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  line-height: 1.4;
+}
+</style>
+<?php } ?>

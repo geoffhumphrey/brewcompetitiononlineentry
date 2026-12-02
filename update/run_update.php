@@ -6010,7 +6010,7 @@ if (!check_update("brewBottlesCounted", $prefix."brewing")) {
 
 	$sql = sprintf("ALTER TABLE `%s` ADD `brewBottlesCounted` TINYINT(3) UNSIGNED NULL DEFAULT NULL COMMENT 'Number of bottles actually counted for this entry at check-in.';", $prefix."brewing");
 	$result = $db_conn->rawQuery($sql);
-	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the ability for stewards to record the actual bottle count at check-in, flagging entries where it doesn't match what the brewer promised or what's required (Admin &gt; Entries).</li>";
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the ability for admins or staff to record the actual bottle count at check-in, flagging entries where it doesn't match what the brewer promised or what's required (Admin &gt; Entries).</li>";
 	else {
 		$v3300_update .= "<li class=\"text-danger\">Bottles Counted column NOT added to the brewing table.</li>";
 		$error_count++;
@@ -6025,6 +6025,30 @@ if (!check_update("brewerDietRestrictions", $prefix."brewer")) {
 	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added a dedicated Dietary Restrictions field for judges, stewards, and staff.</li>";
 	else {
 		$v3300_update .= "<li class=\"text-danger\">Dietary Restrictions column NOT added to the brewer table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("brewStyleGuidelineSections", $prefix."styles")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `brewStyleGuidelineSections` TEXT NULL DEFAULT NULL COMMENT 'JSON-encoded full official guideline sections (keys vary by body); NULL falls back to brewStyleInfo/ComEx/Entry.';", $prefix."styles");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) {
+
+		$v3300_update .= "<li>Added support for full official style guidelines. With a click of a button on any scoresheet, judges can now reference the full guideline text without leaving the app. Only applies to the latest BJCP, AABC, BA, and NW Cider Cup styles.</li>";
+
+		// Populate the column immediately, in the same pass - this is the only time this
+		// ever needs to run (the column only gets added once), and doing it here means
+		// every installation gets the actual guideline text the moment they update, with
+		// no separate manual/CLI step. See backfill_style_guideline_sections()'s own
+		// comment for why this one function backs both this and the standalone dev tool.
+		$backfill_result = backfill_style_guideline_sections($db_conn, $prefix);
+		$v3300_update .= "<li>Populated style guideline text for ".$backfill_result['matched']." styles.</li>";
+
+	}
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Style Guideline Sections column NOT added to the styles table.</li>";
 		$error_count++;
 	}
 

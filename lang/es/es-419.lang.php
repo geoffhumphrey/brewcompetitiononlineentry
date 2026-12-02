@@ -2322,6 +2322,24 @@ $evaluation_info_112 = "No se encontró el juez seleccionado o no tiene evaluaci
 $label_diet_restrictions = "Restricciones Alimentarias";
 $label_diet_yes = "Tengo restricciones alimentarias";
 $brewer_text_059 = "Obligatorio para jueces, asistentes y personal. Elige Ninguno si no tienes restricciones alimentarias. De lo contrario, descríbelas (alergias, vegetarianismo, sin gluten, etc.) para que el organizador pueda planificar las comidas.";
+$label_style_guide = "Guía de Estilo";
+$label_search = "Buscar";
+$label_reset_to_this_entry = "Restablecer al estilo de esta muestra";
+$label_guidelines_not_available = "No hay pautas disponibles para este estilo.";
+$label_view_official_guideline = "Ver pauta oficial";
+$label_category_introduction = "Introducción a la categoría";
+$label_vital_statistics = "Estadísticas Vitales";
+$label_search_or_select_style = "Buscar o seleccionar un estilo...";
+$label_double_encoding_cleanup = "Limpieza de Codificación Duplicada";
+$double_encoding_text_001 = "Algunas entradas en tu base de datos pueden tener caracteres codificados dos o tres veces, remanentes de un error de visualización ya corregido (por ejemplo, un ampersand que aparece como &amp;amp; en lugar de &amp;). Escanea para ver qué se ve afectado y luego ejecuta la limpieza si se encuentra algo. Tanto el escaneo como la corrección cubren la competencia en vivo y cada competencia archivada, una a la vez.";
+$label_scan_for_affected_data = "Escanear Datos Afectados";
+$label_run_cleanup_tool = "Ejecutar Herramienta de Limpieza";
+$label_live_competition_data = "Datos de la competencia en vivo";
+$double_encoding_text_002 = "No se encontraron datos con codificación duplicada.";
+$double_encoding_text_003 = "Escaneando...";
+$double_encoding_text_004 = "Corrigiendo...";
+$double_encoding_text_005 = "Listo.";
+$label_rows_fixed = "Filas Corregidas";
 
 
 /**

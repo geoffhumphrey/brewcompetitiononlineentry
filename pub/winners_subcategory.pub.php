@@ -101,8 +101,11 @@ if ($row_scored_entries['count'] > 0) {
 	foreach (array_unique($a) as $style) {
 
 		$style = explode("^",$style);
-		$value['brewStyleGroup'] = $style[0];
-		$value['brewStyleNum'] = $style[1];
+		// Reassigned whole, not built via offset access - $value could be
+		// left over as a plain string from elsewhere in the request (it's
+		// never declared fresh in this file), and PHP 8 fatals on a
+		// string-key offset write against a string.
+		$value = array('brewStyleGroup' => $style[0], 'brewStyleNum' => $style[1]);
 
 		$row_entry_count = array('count' => $counts_by_subcategory[$value['brewStyleGroup'].'|'.$value['brewStyleNum']] ?? 0);
 

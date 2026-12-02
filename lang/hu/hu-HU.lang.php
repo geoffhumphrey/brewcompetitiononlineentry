@@ -2304,6 +2304,24 @@ $evaluation_info_112 = "A kiválasztott bíráló nem található, vagy nincs el
 $label_diet_restrictions = "Étrendi korlátozások";
 $label_diet_yes = "Van étrendi korlátozásom";
 $brewer_text_059 = "Bírók, stewardok és személyzet számára kötelező. Válassza a Nincs lehetőséget, ha nincs étrendi korlátozása. Egyébként írja le azokat (allergia, vegetáriánus, gluténmentes stb.), hogy a szervező megtervezhesse az étkezéseket.";
+$label_style_guide = "Stílus útmutató";
+$label_search = "Keresés";
+$label_reset_to_this_entry = "Visszaállítás ennek a mintának a stílusára";
+$label_guidelines_not_available = "Ehhez a stílushoz nem áll rendelkezésre útmutató.";
+$label_view_official_guideline = "Hivatalos útmutató megtekintése";
+$label_category_introduction = "Kategória bevezető";
+$label_vital_statistics = "Alapvető jellemzők";
+$label_search_or_select_style = "Keressen vagy válasszon stílust...";
+$label_double_encoding_cleanup = "Dupla Kódolás Javítása";
+$double_encoding_text_001 = "Előfordulhat, hogy az adatbázisában egyes bejegyzések egy korábban javított megjelenítési hibából származó duplán vagy háromszorosan kódolt karaktereket tartalmaznak (például egy \"és\" jel &amp;amp; formában jelenik meg a &amp; helyett). Végezzen vizsgálatot, hogy lássa, mit érint, majd futtassa a javítást, ha talál valamit. A vizsgálat és a javítás egyaránt kiterjed az élő versenyre és minden archivált versenyre, egyenként.";
+$label_scan_for_affected_data = "Érintett Adatok Vizsgálata";
+$label_run_cleanup_tool = "Javítóeszköz Futtatása";
+$label_live_competition_data = "Élő verseny adatai";
+$double_encoding_text_002 = "Nem található duplán kódolt adat.";
+$double_encoding_text_003 = "Vizsgálat folyamatban...";
+$double_encoding_text_004 = "Javítás folyamatban...";
+$double_encoding_text_005 = "Kész.";
+$label_rows_fixed = "Javított sorok";
 
 
 /**

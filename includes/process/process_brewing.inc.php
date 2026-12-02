@@ -446,11 +446,25 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 			// above - so a custom (non-cider) style added while BJCP2025 was active never
 			// matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
 			// as the already-correct lookup a few hundred lines below in this same file.
+			//
+			// AABC2025 is itself a cascade: cider styles are tagged AABC2025, everything
+			// else is still tagged AABC2022 (see constants.inc.php's own AABC2025 cascade
+			// condition). Cider's group numbering was fully reused/renumbered for 2025 (the
+			// same group that held the old AABC2022 cider styles also holds the new AABC2025
+			// ones), so a plain version OR would flag BOTH the superseded AABC2022 cider rows
+			// and the current AABC2025 ones in that group - disambiguate by brewStyleType via
+			// style_set_cascade_where(), same as its own AABC2025 condition.
+			if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+				list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+				$style_version_where = array("(".$cascade_where.")", $cascade_params);
+			}
+			else $style_version_where = array("(brewStyleVersion = ? OR brewStyleOwn = ?)", array($chosen_style_set, "custom"));
+
 			if (($style_limit_key !== null) && ($all_style_limits[$style_limit_key] >= $style_limit_entry_count_display[$style_limit_key])) {
 
 				$update_table_styles = $prefix."styles";
 				$data = array('brewStyleAtLimit' => 1);
-				$db_conn->where ("(brewStyleVersion = ? OR brewStyleOwn = ?)", array($chosen_style_set, "custom"));
+				$db_conn->where ($style_version_where[0], $style_version_where[1]);
 				$db_conn->where ("brewStyleGroup", $style_limit_siblings, 'IN');
 				$result = $db_conn->update ($update_table_styles, $data);
 
@@ -460,7 +474,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 				$update_table_styles = $prefix."styles";
 				$data = array('brewStyleAtLimit' => 0);
-				$db_conn->where ("(brewStyleVersion = ? OR brewStyleOwn = ?)", array($chosen_style_set, "custom"));
+				$db_conn->where ($style_version_where[0], $style_version_where[1]);
 				$db_conn->where ("brewStyleGroup", $style_limit_siblings, 'IN');
 				$result = $db_conn->update ($update_table_styles, $data);
 

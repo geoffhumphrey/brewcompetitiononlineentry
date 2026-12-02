@@ -2323,6 +2323,24 @@ $evaluation_info_112 = "Le juge sélectionné n'a pas été trouvé ou n'a aucun
 $label_diet_restrictions = "Restrictions Alimentaires";
 $label_diet_yes = "J'ai des restrictions alimentaires";
 $brewer_text_059 = "Obligatoire pour les juges, les stewards et le personnel. Choisissez Aucune si vous n'avez pas de restrictions alimentaires. Sinon, décrivez-les (allergies, végétarisme, sans gluten, etc.) afin que l'organisateur puisse planifier les repas.";
+$label_style_guide = "Guide de style";
+$label_search = "Rechercher";
+$label_reset_to_this_entry = "Revenir au style de cette entrée";
+$label_guidelines_not_available = "Aucune directive disponible pour ce style.";
+$label_view_official_guideline = "Voir la directive officielle";
+$label_category_introduction = "Introduction de la catégorie";
+$label_vital_statistics = "Statistiques essentielles";
+$label_search_or_select_style = "Rechercher ou sélectionner un style...";
+$label_double_encoding_cleanup = "Nettoyage du Double Encodage";
+$double_encoding_text_001 = "Certaines entrées de votre base de données peuvent contenir des caractères doublement ou triplement encodés, restes d'un bug d'affichage déjà corrigé (par exemple, un \"et\" affiché comme &amp;amp; au lieu de &amp;). Lancez une analyse pour voir ce qui est concerné, puis exécutez le nettoyage si des éléments sont trouvés. L'analyse et la correction couvrent à la fois la compétition en cours et chaque compétition archivée, une à la fois.";
+$label_scan_for_affected_data = "Analyser les Données Concernées";
+$label_run_cleanup_tool = "Exécuter l'Outil de Nettoyage";
+$label_live_competition_data = "Données de la compétition en cours";
+$double_encoding_text_002 = "Aucune donnée en double encodage n'a été trouvée.";
+$double_encoding_text_003 = "Analyse en cours...";
+$double_encoding_text_004 = "Correction en cours...";
+$double_encoding_text_005 = "Terminé.";
+$label_rows_fixed = "Lignes Corrigées";
 
 
 /**
