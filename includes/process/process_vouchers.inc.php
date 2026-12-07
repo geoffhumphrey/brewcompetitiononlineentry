@@ -4,10 +4,14 @@
  * Description: Brewer-facing voucher actions - redeem_voucher (redeem a
  *              code into the logged-in brewer's own account) and
  *              apply_voucher_to_entry (spend one banked credit to mark one
- *              of the brewer's own unpaid entries paid). Reached only via
- *              includes/process.inc.php's named-action dispatch, which has
- *              already enforced the blanket CSRF check for the POST
- *              (redeem_voucher) case before this file is included.
+ *              of the brewer's own unpaid entries paid). Both are real POST
+ *              actions, so both are already covered by
+ *              includes/process.inc.php's blanket CSRF token check before
+ *              this file is included - apply_voucher_to_entry originally
+ *              shipped as a bare GET icon link with no CSRF protection at
+ *              all; converted to POST (pub/brewer_entries.pub.php's shared
+ *              hidden form) specifically to close that gap, since it's a
+ *              financial state change (spends a credit, flips brewPaid).
  *
  *              All DB access uses $db_conn (MysqliDb)'s parameterized
  *              builder - no sprintf()-built SQL strings. Every lookup here
@@ -130,8 +134,11 @@ elseif ($action == "redeem_voucher") {
 
 elseif ($action == "apply_voucher_to_entry") {
 
-	// $id is already sterilize()'d by includes/url_variables.inc.php.
-	$db_conn->where('id', $id);
+	// Posted, not read from $_GET - this is now a real POST (see this
+	// file's own header comment), so the entry id travels as a hidden
+	// form field rather than a query-string param.
+	$apply_entry_id = (int)($_POST['id'] ?? 0);
+	$db_conn->where('id', $apply_entry_id);
 	$db_conn->where('brewBrewerId', $_SESSION['user_id']);
 	$row_entry = $db_conn->getOne($prefix."brewing", "id,brewPaid");
 

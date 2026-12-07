@@ -629,18 +629,19 @@ if ($totalRows_log > 0) {
 		}
 
 		// Apply Voucher - spends one banked credit to mark this single unpaid
-		// entry paid. GET link + data-confirm, matching $delete_link's own
-		// convention for a per-row entry action. This is a pub page, so the
-		// confirm modal comes from js_source/app.pub.js's handler, not
-		// admin's - that version has no built-in title/button text of its
-		// own (unlike the admin handler's "Please Confirm"/"Cancel"/"Yes"
-		// defaults) and instead requires data-confirm-title/-cancel/-proceed
-		// attributes, exactly like pub/alerts.pub.php's own $alert_text_018
-		// precedent - without them the modal opens with a blank header and
-		// blank button labels.
+		// entry paid. Posts to a shared hidden form (added once below the
+		// entries table/cards) instead of navigating via a bare GET href -
+		// this spends a credit and flips brewPaid, so it needs this page's
+		// own CSRF token the same way every other state-changing action
+		// here already gets one, rather than the bare-GET-icon-link
+		// convention this originally shipped with (which carried no CSRF
+		// protection at all, since process.inc.php's token check only runs
+		// for POST). Not wired through js_source/app.pub.js's shared
+		// a[data-confirm] handler, since that handler only ever navigates
+		// via the link's own href and has no support for submitting a form.
 		if (($voucher_apply_available_credits > 0) && ($row_log['brewPaid'] != 1)) {
 			$voucher_apply_warning = sprintf("%s %s", sprintf($voucher_text_004, $entry_name), $label_undone);
-			$voucher_apply_link = sprintf("<a class=\"hide-loader me-1\" role=\"button\" data-bs-toggle=\"tooltip\" title=\"%s\" href=\"%s\" data-confirm=\"%s\" data-confirm-title=\"%s\" data-confirm-cancel=\"%s\" data-confirm-proceed=\"%s\"><i class=\"fa fa-fw fa-lg fa-ticket\"></i></a>", $label_apply_voucher." - ".$entry_name, $base_url."includes/process.inc.php?section=".$section."&amp;go=".$go."&amp;action=apply_voucher_to_entry&amp;id=".$row_log['id'], $voucher_apply_warning, $label_please_confirm, $label_cancel, $label_yes);
+			$voucher_apply_link = sprintf("<a class=\"hide-loader me-1 voucher-apply-trigger\" role=\"button\" href=\"javascript:void(0);\" data-bs-toggle=\"tooltip\" title=\"%s\" data-voucher-entry-id=\"%d\" data-voucher-confirm=\"%s\"><i class=\"fa fa-fw fa-lg fa-ticket\"></i></a>", $label_apply_voucher." - ".$entry_name, (int)$row_log['id'], $voucher_apply_warning);
 		}
 
 		$entry_output .= "<td nowrap class=\"d-print-none\">";
@@ -927,3 +928,47 @@ if (($totalRows_log > 0) && ($entry_window_open >= 1)) {
 <?php } // end if (($totalRows_log > 0) && ($entry_window_open >= 1))
 if ($entry_window_open == 0) echo sprintf("<p>%s %s.</p>",$brewer_entries_text_013, $entry_open);
 ?>
+
+<?php if ($voucher_apply_available_credits > 0) { ?>
+<!-- Shared hidden form + confirm modal for every "Apply Voucher" icon above
+     (table rows and cards both reuse the same $voucher_apply_link markup) -
+     a single POST target distinguished by the posted entry id, rather than
+     a separate <form> per row. -->
+<form id="voucherApplyForm" method="post" action="<?php echo $base_url; ?>includes/process.inc.php?section=<?php echo $section; ?>&amp;go=<?php echo $go; ?>&amp;action=apply_voucher_to_entry" style="display:none;">
+    <input type="hidden" name="user_session_token" value="<?php if (isset($_SESSION['user_session_token'])) echo htmlspecialchars($_SESSION['user_session_token'], ENT_QUOTES, 'UTF-8'); ?>">
+    <input type="hidden" name="id" id="voucher_apply_entry_id" value="">
+</form>
+<div class="modal fade" id="voucherApplyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title"><?php echo h($label_please_confirm); ?></h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="voucherApplyModalBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><?php echo h($label_cancel); ?></button>
+                <button type="button" class="btn btn-primary" id="voucherApplyModalYes" data-bs-dismiss="modal"><?php echo h($label_yes); ?></button>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="text/javascript" language="javascript">
+$(document).ready(function() {
+	// Apply Voucher now posts a token-protected form instead of navigating
+	// via a bare GET href, so this spend-a-credit action requires this
+	// page's own CSRF token rather than being triggerable by a crafted
+	// link/image while the brewer is logged in elsewhere.
+	$(document).on('click', 'a.voucher-apply-trigger', function(e) {
+		e.preventDefault();
+		var $link = $(this);
+		$('#voucher_apply_entry_id').val($link.data('voucher-entry-id'));
+		$('#voucherApplyModalBody').text($link.data('voucher-confirm'));
+		$('#voucherApplyModalYes').off('click').on('click', function() {
+			$('#voucherApplyForm').trigger('submit');
+		});
+		$('#voucherApplyModal').modal('show');
+	});
+});
+</script>
+<?php } ?>
