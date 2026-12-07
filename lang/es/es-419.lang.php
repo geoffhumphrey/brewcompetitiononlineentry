@@ -2340,6 +2340,16 @@ $double_encoding_text_003 = "Escaneando...";
 $double_encoding_text_004 = "Corrigiendo...";
 $double_encoding_text_005 = "Listo.";
 $label_rows_fixed = "Filas Corregidas";
+$label_vouchers = "Vales";
+$label_voucher_code = "Código de Vale";
+$label_credits = "Créditos";
+$label_redeem = "Redimir";
+$voucher_text_001 = "Créditos disponibles:";
+$voucher_text_002 = "Cada crédito cubre una cuota de inscripción. Aplique un crédito a una inscripción no pagada desde su lista de Inscripciones a continuación.";
+$voucher_text_003 = "Ingrese el código del vale";
+$label_redemption_history = "Historial de Redenciones";
+$label_apply_voucher = "Aplicar Crédito de Vale";
+$voucher_text_004 = "¿Desea aplicar un crédito de vale a esta inscripción: %s?";
 
 
 /**

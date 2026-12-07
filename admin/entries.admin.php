@@ -1044,7 +1044,7 @@ $(document).ready(function () {
                     <?php } ?>
                     <?php if (($view == "paid") || ($view == "default")) { ?>
                     <div class="bcoem-sidebar-panel">
-                        <strong class="text-info">Total Fees Paid<?php echo $sidebar_extension; ?></strong><span class="pull-right"><?php echo $currency_symbol.number_format($total_fees_paid,2); ?></span>
+                        <strong class="text-info">Total Fees Paid<?php echo $sidebar_extension; ?></strong> <?php if (session_pref_enabled('prefsVouchers', 1)) { ?><small>(Less Vouchers)</small><?php } ?><span class="pull-right"><?php echo $currency_symbol.number_format($total_fees_paid,2); ?></span>
                     </div>
                     <?php } ?>
                     <?php if (($view == "unpaid") || ($view == "default")) { ?>

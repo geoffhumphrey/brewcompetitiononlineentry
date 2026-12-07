@@ -228,7 +228,60 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 			}
 
 		}
-		
+
+		// Vouchers (entry-fee credit codes) - global by design, not tied to one
+		// archived season, so there's no "_".$suffix table to rename into here
+		// like the blocks above. "Keep" just reactivates the existing codes for
+		// the next competition iteration rather than wiping them; redemption/
+		// usage history is always cleared either way, since it's specific to
+		// the competition iteration that's ending.
+		if (table_exists($prefix."voucher_codes")) {
+
+			if (isset($_POST['keepVoucherCodes'])) {
+				// redeemed_count also has to reset here - it's a running counter
+				// on voucher_codes itself, not derived live from
+				// voucher_redemptions, and that redemption history is being
+				// truncated below regardless of this checkbox. Leaving it as-is
+				// would let a code still look partially/fully redeemed next
+				// cycle (and could wrongly block redemption against
+				// max_redemptions) despite the history that produced that count
+				// no longer existing.
+				$sql = "UPDATE ".$prefix."voucher_codes SET is_active = 1, redeemed_count = 0";
+				$db_conn->rawQuery($sql);
+				if ($db_conn->getLastErrno() !== 0) {
+					$error_output[] = $db_conn->getLastError();
+					$errors = TRUE;
+				}
+			}
+			else {
+				$sql = sprintf("TRUNCATE %s", $prefix."voucher_codes");
+				$db_conn->rawQuery($sql);
+				if ($db_conn->getLastErrno() !== 0) {
+					$error_output[] = $db_conn->getLastError();
+					$errors = TRUE;
+				}
+			}
+
+			if (table_exists($prefix."voucher_redemptions")) {
+				$sql = sprintf("TRUNCATE %s", $prefix."voucher_redemptions");
+				$db_conn->rawQuery($sql);
+				if ($db_conn->getLastErrno() !== 0) {
+					$error_output[] = $db_conn->getLastError();
+					$errors = TRUE;
+				}
+			}
+
+			if (table_exists($prefix."voucher_entry_payments")) {
+				$sql = sprintf("TRUNCATE %s", $prefix."voucher_entry_payments");
+				$db_conn->rawQuery($sql);
+				if ($db_conn->getLastErrno() !== 0) {
+					$error_output[] = $db_conn->getLastError();
+					$errors = TRUE;
+				}
+			}
+
+		}
+
 		foreach ($tables_array as $table) {
 
 			$sql = sprintf("RENAME TABLE %s TO %s", $table, $table."_".$suffix);

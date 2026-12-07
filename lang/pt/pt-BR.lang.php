@@ -2328,6 +2328,16 @@ $double_encoding_text_003 = "Procurando...";
 $double_encoding_text_004 = "Corrigindo...";
 $double_encoding_text_005 = "Concluído.";
 $label_rows_fixed = "Linhas Corrigidas";
+$label_vouchers = "Vouchers";
+$label_voucher_code = "Código do Voucher";
+$label_credits = "Créditos";
+$label_redeem = "Resgatar";
+$voucher_text_001 = "Créditos disponíveis:";
+$voucher_text_002 = "Cada crédito cobre uma taxa de inscrição. Aplique um crédito a uma inscrição não paga na sua lista de Inscrições abaixo.";
+$voucher_text_003 = "Digite o código do voucher";
+$label_redemption_history = "Histórico de Resgates";
+$label_apply_voucher = "Aplicar Crédito do Voucher";
+$voucher_text_004 = "Deseja aplicar um crédito de voucher a esta inscrição: %s?";
 
 
 /**

@@ -2322,6 +2322,16 @@ $double_encoding_text_003 = "Vizsgálat folyamatban...";
 $double_encoding_text_004 = "Javítás folyamatban...";
 $double_encoding_text_005 = "Kész.";
 $label_rows_fixed = "Javított sorok";
+$label_vouchers = "Kuponok";
+$label_voucher_code = "Kupon Kód";
+$label_credits = "Kreditek";
+$label_redeem = "Beváltás";
+$voucher_text_001 = "Elérhető kreditek:";
+$voucher_text_002 = "Minden kredit egy regisztrációs díjat fedez. Alkalmazzon egy kreditet egy még nem kifizetett bejegyzésre az alábbi Bejegyzések listából.";
+$voucher_text_003 = "Adja meg a kupon kódot";
+$label_redemption_history = "Beváltási Előzmények";
+$label_apply_voucher = "Kupon Kredit Alkalmazása";
+$voucher_text_004 = "Szeretné alkalmazni a kupon kreditet ehhez a bejegyzéshez: %s?";
 
 
 /**

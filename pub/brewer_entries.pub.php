@@ -138,6 +138,14 @@ if ($_SESSION['prefsEval'] == 1) {
 $disable_label_print = FALSE;
 $disable_label_print_count = 0;
 
+// One-time credit balance lookup (not per-row) for the per-row Apply Voucher
+// icon below - same balance applies to every entry on this page.
+$voucher_apply_available_credits = 0;
+if (session_pref_enabled('prefsVouchers', 1)) {
+	require_once (LIB.'vouchers.lib.php');
+	$voucher_apply_available_credits = voucher_available_credits($_SESSION['user_id'], $prefix, $db_conn);
+}
+
 if ($totalRows_log > 0) {
 
 	foreach ($rows_log as $row_log) {
@@ -145,6 +153,7 @@ if ($totalRows_log > 0) {
 		// include (DB.'styles.db.php');
 		$print_forms_link = "";
 		$edit_link = "";
+		$voucher_apply_link = "";
 		$required_info = "";
 		$bottles_cans_li = "";
 		$collapse_info = "";
@@ -619,6 +628,21 @@ if ($totalRows_log > 0) {
 			$delete_link = sprintf("<a class=\"hide-loader\" role=\"button\" data-bs-toggle=\"tooltip\" data-bs-placement=\"top\" data-bs-title=\"%s\"><i class=\"fa fa-fw fa-lg fa-trash-can text-muted\"></i></a>",$brewer_entries_text_015);
 		}
 
+		// Apply Voucher - spends one banked credit to mark this single unpaid
+		// entry paid. GET link + data-confirm, matching $delete_link's own
+		// convention for a per-row entry action. This is a pub page, so the
+		// confirm modal comes from js_source/app.pub.js's handler, not
+		// admin's - that version has no built-in title/button text of its
+		// own (unlike the admin handler's "Please Confirm"/"Cancel"/"Yes"
+		// defaults) and instead requires data-confirm-title/-cancel/-proceed
+		// attributes, exactly like pub/alerts.pub.php's own $alert_text_018
+		// precedent - without them the modal opens with a blank header and
+		// blank button labels.
+		if (($voucher_apply_available_credits > 0) && ($row_log['brewPaid'] != 1)) {
+			$voucher_apply_warning = sprintf("%s %s", sprintf($voucher_text_004, $entry_name), $label_undone);
+			$voucher_apply_link = sprintf("<a class=\"hide-loader me-1\" role=\"button\" data-bs-toggle=\"tooltip\" title=\"%s\" href=\"%s\" data-confirm=\"%s\" data-confirm-title=\"%s\" data-confirm-cancel=\"%s\" data-confirm-proceed=\"%s\"><i class=\"fa fa-fw fa-lg fa-ticket\"></i></a>", $label_apply_voucher." - ".$entry_name, $base_url."includes/process.inc.php?section=".$section."&amp;go=".$go."&amp;action=apply_voucher_to_entry&amp;id=".$row_log['id'], $voucher_apply_warning, $label_please_confirm, $label_cancel, $label_yes);
+		}
+
 		$entry_output .= "<td nowrap class=\"d-print-none\">";
 
 		if ($scoresheet) {
@@ -653,7 +677,9 @@ if ($totalRows_log > 0) {
 			if (($row_log['brewPaid'] == 1) && ($_SESSION['contestEntryFee'] > 0)) {
 				$delete_link = sprintf("<a class=\"hide-loader\" role=\"button\" data-bs-toggle=\"tooltip\" data-bs-placement=\"top\" title=\"%s\"><i class=\"fa fa-lg fa-trash-can text-muted\"></i></a>",$brewer_entries_text_015);
 			}
-			$entry_output .= "<span class=\"me-1\">".$delete_link."</span>";
+
+			if (!empty($voucher_apply_link)) $entry_output .= "<span class=\"me-1\">".$voucher_apply_link."</span>";
+			$entry_output .= "<span class=\"me-1\">".$delete_link."</span>";			
 
 		}
 
@@ -774,9 +800,9 @@ if ($totalRows_log > 0) {
 			}
 			$entry_output_cards .= "</div>";
 
-			// -- Delete Button		
+			// -- Delete Button
 			$entry_output_cards .= "<div class=\"col-4\">";
-			$entry_output_cards .= sprintf("<div class=\"text-center\">%s</div>", $delete_link);
+			$entry_output_cards .= sprintf("<div class=\"text-center\">%s%s</div>", (!empty($voucher_apply_link)) ? " ".$voucher_apply_link : "", $delete_link);
 			$entry_output_cards .= "</div>";
 								
 			$entry_output_cards .= "</div>"; // end row

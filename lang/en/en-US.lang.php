@@ -2326,6 +2326,16 @@ $double_encoding_text_003 = "Scanning...";
 $double_encoding_text_004 = "Fixing...";
 $double_encoding_text_005 = "Done.";
 $label_rows_fixed = "Rows Fixed";
+$label_vouchers = "Vouchers";
+$label_voucher_code = "Voucher Code";
+$label_credits = "Credits";
+$label_redeem = "Redeem";
+$voucher_text_001 = "Available credits:";
+$voucher_text_002 = "Each credit covers one entry fee. Apply a credit to an unpaid entry from your Entries list below.";
+$voucher_text_003 = "Enter voucher code";
+$label_redemption_history = "Redemption History";
+$label_apply_voucher = "Apply Voucher Credit";
+$voucher_text_004 = "Do you wish to apply a voucher credit for this entry: %s?";
 
 
 /**

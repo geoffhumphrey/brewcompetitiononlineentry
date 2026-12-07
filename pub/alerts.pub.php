@@ -184,8 +184,8 @@ if ($msg != "default") {
   }
 
   if ($section == "list") {
-    $success_msg = array(3,10,15);
-    $danger_msg = array(5,11,12,14,16);
+    $success_msg = array(3,10,15,17);
+    $danger_msg = array(5,11,12,14,16,18);
     $warning_msg = array(8,9,13);
     unset($danger_msg_alerts[0]);
     unset($danger_msg_alerts[1]);

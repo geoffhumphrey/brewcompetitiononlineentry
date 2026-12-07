@@ -159,6 +159,9 @@ if (((isset($_SERVER['HTTP_REFERER'])) && ($referrer['host'] == $_SERVER['SERVER
 	$system_db_table = $prefix."bcoem_sys";
 	$themes_db_table = $prefix."themes";
 	$users_db_table = $prefix."users";
+	$voucher_codes_db_table = $prefix."voucher_codes";
+	$voucher_redemptions_db_table = $prefix."voucher_redemptions";
+	$voucher_entry_payments_db_table = $prefix."voucher_entry_payments";
 
 	// --------------------------- // -------------------------------- //
 
@@ -419,6 +422,10 @@ if (((isset($_SERVER['HTTP_REFERER'])) && ($referrer['host'] == $_SERVER['SERVER
 
 	// Admin-triggered practice judging session (Manage Tables) - create/delete
 	elseif (($action == "practice_session_enable") || ($action == "practice_session_delete")) include (PROCESS.'process_practice_session.inc.php');
+
+	// Vouchers (entry-fee credit codes) - brewer redeems a code into their own
+	// account, or spends one banked credit to mark a single unpaid entry paid
+	elseif (($action == "redeem_voucher") || ($action == "apply_voucher_to_entry")) include (PROCESS.'process_vouchers.inc.php');
 
 	// Update to various DB Tables as called out in process URL
 	else {

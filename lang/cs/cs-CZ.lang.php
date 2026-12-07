@@ -2261,6 +2261,16 @@ $double_encoding_text_003 = "Kontroluje se...";
 $double_encoding_text_004 = "Opravuje se...";
 $double_encoding_text_005 = "Hotovo.";
 $label_rows_fixed = "Opravené řádky";
+$label_vouchers = "Poukazy";
+$label_voucher_code = "Kód Poukazu";
+$label_credits = "Kredity";
+$label_redeem = "Uplatnit";
+$voucher_text_001 = "Dostupné kredity:";
+$voucher_text_002 = "Každý kredit pokrývá jeden poplatek za přihlášku. Použijte kredit na nezaplacenou přihlášku ze svého seznamu Přihlášky níže.";
+$voucher_text_003 = "Zadejte kód poukazu";
+$label_redemption_history = "Historie Uplatnění";
+$label_apply_voucher = "Uplatnit Kredit Poukazu";
+$voucher_text_004 = "Chcete uplatnit kredit poukazu pro tento příspěvek: %s?";
 
 
 /**

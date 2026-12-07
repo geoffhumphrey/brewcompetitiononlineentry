@@ -49,6 +49,11 @@ if ($dbTable == "default") {
 	$style_types_db_table = $prefix."style_types";
 	$system_db_table = $prefix."bcoem_sys";
 	$users_db_table = $prefix."users";
+	// Vouchers are a per-account credit ledger, not per-competition-season data -
+	// never suffixed, same as preferences/styles above.
+	$voucher_codes_db_table = $prefix."voucher_codes";
+	$voucher_redemptions_db_table = $prefix."voucher_redemptions";
+	$voucher_entry_payments_db_table = $prefix."voucher_entry_payments";
 	}
 else {
 	$suffix = rtrim(get_suffix($dbTable), "_"); // HACK - could not isolate code where there's an extra "_"
@@ -77,6 +82,9 @@ else {
 	$style_types_db_table = $prefix."style_types".$suffix;
 	$system_db_table = $prefix."bcoem_sys";
 	$users_db_table = $prefix."users".$suffix;
+	$voucher_codes_db_table = $prefix."voucher_codes";
+	$voucher_redemptions_db_table = $prefix."voucher_redemptions";
+	$voucher_entry_payments_db_table = $prefix."voucher_entry_payments";
 }
 
 $db_table_array = array(

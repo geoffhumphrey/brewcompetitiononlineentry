@@ -1409,13 +1409,32 @@ function total_fees_paid($entry_fee, $entry_fee_discount, $entry_discount, $entr
 			}
 		}
 
+		// Voucher-covered entries (brewPaid=1 set by apply_voucher_to_entry,
+		// not by any real payment - see lib/vouchers.lib.php) are still
+		// counted above by the brewPaid='1' query, same as a real PayPal
+		// payment. Admin-facing "Total Fees Paid" is meant to be actual
+		// revenue collected, so this count is subtracted out below before
+		// the paid count drives the fee math - not just subtracted from the
+		// final dollar total, since the discount tiers themselves are
+		// count-based (entry_discount_number etc.), not flat-rate.
+		$voucher_counts_by_user_2 = array();
+		if ((!empty($user_id_2)) && (table_exists($prefix."voucher_entry_payments"))) {
+			$db_conn->where('user_id', $user_id_2, 'in');
+			$db_conn->groupBy('user_id');
+			$rows_voucher_counts_2 = $db_conn->get($prefix."voucher_entry_payments", null, "user_id, COUNT(*) as count");
+			foreach ($rows_voucher_counts_2 as $row_vc_2) {
+				$voucher_counts_by_user_2[$row_vc_2['user_id']] = $row_vc_2['count'];
+			}
+		}
+
 		foreach ($user_id_2 as $id_2) {
 			// Pulled from the batched fetch above instead of 3 fresh queries per user.
 			// array_key_exists (not isset) - brewerDiscount is often NULL in the DB, and
 			// isset() treats a NULL value as "not set", which would wrongly drop users
 			// with no discount flag out of the fee calculation entirely.
 			$totalRows_entries = $entry_counts_by_user_2[$id_2] ?? 0;
-			$totalRows_paid = $paid_counts_by_user_2[$id_2] ?? 0;
+			$totalRows_paid = ($paid_counts_by_user_2[$id_2] ?? 0) - ($voucher_counts_by_user_2[$id_2] ?? 0);
+			if ($totalRows_paid < 0) $totalRows_paid = 0;
 			$totalRows_not_paid = ($totalRows_entries - $totalRows_paid);
 			$row_brewer = array_key_exists($id_2, $discount_by_user_2) ? array('brewerDiscount' => $discount_by_user_2[$id_2]) : null;
 
@@ -1623,13 +1642,32 @@ function total_fees_paid($entry_fee, $entry_fee_discount, $entry_discount, $entr
 			}
 		}
 
+		// Same admin-side "Total Fees Paid" correction as the unfiltered
+		// branch above - voucher_entry_payments has no brewCategorySort of
+		// its own, so this joins to brewing to apply the same style filter.
+		$voucher_counts_by_user_3 = array();
+		if ((!empty($user_id_3)) && (table_exists($prefix."voucher_entry_payments"))) {
+			$voucher_sql_3 = "SELECT vep.user_id AS user_id, COUNT(*) AS count
+                               FROM ".$prefix."voucher_entry_payments vep
+                               JOIN ".$prefix."brewing b ON b.id = vep.entry_id
+                               WHERE vep.user_id IN (".implode(',', array_fill(0, count($user_id_3), '?')).") AND b.brewCategorySort = ?
+                               GROUP BY vep.user_id";
+			$rows_voucher_counts_3 = $db_conn->rawQuery($voucher_sql_3, array_merge($user_id_3, array($filter)));
+			if ($rows_voucher_counts_3) {
+				foreach ($rows_voucher_counts_3 as $row_vc_3) {
+					$voucher_counts_by_user_3[$row_vc_3['user_id']] = $row_vc_3['count'];
+				}
+			}
+		}
+
 		foreach ($user_id_3 as $id_3) {
 			// Pulled from the batched fetch above instead of 3 fresh queries per user.
 			// array_key_exists (not isset) - brewerDiscount is often NULL in the DB, and
 			// isset() treats a NULL value as "not set", which would wrongly drop users
 			// with no discount flag out of the fee calculation entirely.
 			$totalRows_entries = $entry_counts_by_user_3[$id_3] ?? 0;
-			$totalRows_paid = $paid_counts_by_user_3[$id_3] ?? 0;
+			$totalRows_paid = ($paid_counts_by_user_3[$id_3] ?? 0) - ($voucher_counts_by_user_3[$id_3] ?? 0);
+			if ($totalRows_paid < 0) $totalRows_paid = 0;
 			$totalRows_not_paid = ($totalRows_entries - $totalRows_paid);
 			$row_brewer = array_key_exists($id_3, $discount_by_user_3) ? array('brewerDiscount' => $discount_by_user_3[$id_3]) : null;
 
@@ -1706,6 +1744,153 @@ function total_fees_paid($entry_fee, $entry_fee_discount, $entry_discount, $entr
 
 	} // end if (($bid == "default") && ($filter != "default"))
 	// ----------------------------------------------------------------------
+}
+
+/**
+ * One brewer's tiered/discount-adjusted paid-fee total, given how many of
+ * their entries are being counted as "paid" - factored out of
+ * total_fees_paid()'s own inline math (kept untouched there) so
+ * total_fees_paid_vouchers() below can run this exact calculation twice per
+ * brewer (once counting their voucher-covered entries, once without) and
+ * diff the two, instead of a flat credits-applied x entry_fee estimate that
+ * could disagree with what total_fees_paid() actually subtracted.
+ */
+function _bcoem_fee_tier_total($totalRows_entries, $totalRows_paid, $row_brewer, $entry_fee, $entry_fee_discount, $entry_discount, $entry_discount_number, $cap_no, $special_discount_number) {
+
+	if (($totalRows_entries > 0) && ($row_brewer)) {
+
+		if (($row_brewer['brewerDiscount'] == "Y") && ($special_discount_number != "")) {
+			if ($entry_discount == "Y") {
+				if ($totalRows_paid <= $entry_discount_number) $total_paid = $totalRows_paid * $special_discount_number;
+				if (($totalRows_paid > $entry_discount_number) && ($totalRows_paid < $totalRows_entries)) {
+					$total_paid_regular = $entry_discount_number * $special_discount_number;
+					if ($special_discount_number >= $entry_fee_discount) $discount_amount = $entry_fee_discount; else $discount_amount = $special_discount_number;
+					$total_paid_discount = (($totalRows_paid - $entry_discount_number) * $discount_amount);
+					$total_paid = $total_paid_regular + $total_paid_discount;
+				}
+				if (($totalRows_paid > $entry_discount_number) && ($totalRows_paid == $totalRows_entries)) {
+					$total_paid_regular = $entry_discount_number * $special_discount_number;
+					if ($special_discount_number >= $entry_fee_discount) $discount_amount = $entry_fee_discount; else $discount_amount = $special_discount_number;
+					$total_paid_discount = (($totalRows_entries - $entry_discount_number) * $discount_amount);
+					$total_paid = $total_paid_regular + $total_paid_discount;
+				}
+			}
+			else {
+				$total_paid = $totalRows_paid * $special_discount_number;
+			}
+		}
+
+		if (($row_brewer['brewerDiscount'] != "Y") || ((($row_brewer['brewerDiscount'] == "Y")) && ($special_discount_number == ""))) {
+			if ($entry_discount == "Y") {
+				if ($totalRows_paid <= $entry_discount_number) $total_paid = $totalRows_paid * $entry_fee;
+				if (($totalRows_paid > $entry_discount_number) && ($totalRows_paid < $totalRows_entries)) {
+					$total_paid_regular = $entry_discount_number * $entry_fee;
+					$total_paid_discount = (($totalRows_paid - $entry_discount_number) * $entry_fee_discount);
+					$total_paid = $total_paid_regular + $total_paid_discount;
+				}
+				if (($totalRows_paid > $entry_discount_number) && ($totalRows_paid == $totalRows_entries)) {
+					$total_paid_regular = $entry_discount_number * $entry_fee;
+					$total_paid_discount = (($totalRows_entries - $entry_discount_number) * $entry_fee_discount);
+					$total_paid = $total_paid_regular + $total_paid_discount;
+				}
+			}
+			else {
+				$total_paid = $totalRows_paid * $entry_fee;
+			}
+		}
+
+		if (($cap_no > 0) && ($cap_no != "")) {
+			if ($total_paid < $cap_no) $total_calc_paid = $total_paid;
+			if ($total_paid >= $cap_no) $total_calc_paid = $cap_no;
+		}
+		else $total_calc_paid = $total_paid;
+
+	}
+	else $total_calc_paid = 0;
+
+	return $total_calc_paid;
+
+}
+
+/**
+ * Admin dashboard-wide "Vouchers Redeemed" figure - how many credits have
+ * been spent on entries (voucher_entry_payments rows, not just codes
+ * redeemed into an account), and the dollar amount those entries would
+ * have cost at each brewer's own normal/discounted rate - i.e. exactly the
+ * amount total_fees_paid() subtracts out of "Total Fees Paid" for the same
+ * reason (see that function's own comment on this). Global/current-
+ * competition only, matching total_fees_paid()'s own bid=="default" &&
+ * filter=="default" case - this is a dashboard summary figure, not a
+ * per-brewer or per-style one.
+ *
+ * Returns array('count' => int, 'total' => float).
+ */
+function total_fees_paid_vouchers($entry_fee, $entry_fee_discount, $entry_discount, $entry_discount_number, $cap_no, $special_discount_number) {
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	if (!table_exists($prefix."voucher_entry_payments")) return array('count' => 0, 'total' => 0);
+
+	$row_count = $db_conn->getOne($prefix."voucher_entry_payments", "COUNT(*) as count");
+	$vouchers_applied_count = (int)$row_count['count'];
+	if ($vouchers_applied_count == 0) return array('count' => 0, 'total' => 0);
+
+	$rows_users = $db_conn->get($prefix."users", null, "id,user_name");
+	$user_id_v = array();
+	foreach ($rows_users as $row_users) { $user_id_v[] = $row_users['id']; }
+	sort($user_id_v);
+
+	$entry_counts_by_user_v = array();
+	$paid_counts_by_user_v = array();
+	$discount_by_user_v = array();
+	$voucher_counts_by_user_v = array();
+
+	if (!empty($user_id_v)) {
+
+		$db_conn->where('brewBrewerID', $user_id_v, 'in');
+		$db_conn->groupBy('brewBrewerID');
+		$rows_entry_counts_v = $db_conn->get($prefix."brewing", null, "brewBrewerID, COUNT(*) as count");
+		foreach ($rows_entry_counts_v as $row_ec_v) { $entry_counts_by_user_v[$row_ec_v['brewBrewerID']] = $row_ec_v['count']; }
+
+		$db_conn->where('brewBrewerID', $user_id_v, 'in');
+		$db_conn->where('brewPaid', '1');
+		$db_conn->groupBy('brewBrewerID');
+		$rows_paid_counts_v = $db_conn->get($prefix."brewing", null, "brewBrewerID, COUNT(*) as count");
+		foreach ($rows_paid_counts_v as $row_pc_v) { $paid_counts_by_user_v[$row_pc_v['brewBrewerID']] = $row_pc_v['count']; }
+
+		$db_conn->where('uid', $user_id_v, 'in');
+		$rows_discounts_v = $db_conn->get($prefix."brewer", null, "uid, brewerDiscount");
+		foreach ($rows_discounts_v as $row_d_v) { $discount_by_user_v[$row_d_v['uid']] = $row_d_v['brewerDiscount']; }
+
+		$db_conn->where('user_id', $user_id_v, 'in');
+		$db_conn->groupBy('user_id');
+		$rows_voucher_counts_v = $db_conn->get($prefix."voucher_entry_payments", null, "user_id, COUNT(*) as count");
+		foreach ($rows_voucher_counts_v as $row_vc_v) { $voucher_counts_by_user_v[$row_vc_v['user_id']] = $row_vc_v['count']; }
+
+	}
+
+	$total_array_vouchers = array();
+
+	foreach ($user_id_v as $id_v) {
+
+		$voucher_count = $voucher_counts_by_user_v[$id_v] ?? 0;
+		if ($voucher_count == 0) continue; // nothing to add for this brewer
+
+		$totalRows_entries = $entry_counts_by_user_v[$id_v] ?? 0;
+		$totalRows_paid_raw = $paid_counts_by_user_v[$id_v] ?? 0;
+		$totalRows_paid_real = $totalRows_paid_raw - $voucher_count;
+		if ($totalRows_paid_real < 0) $totalRows_paid_real = 0;
+		$row_brewer = array_key_exists($id_v, $discount_by_user_v) ? array('brewerDiscount' => $discount_by_user_v[$id_v]) : null;
+
+		$total_calc_raw = _bcoem_fee_tier_total($totalRows_entries, $totalRows_paid_raw, $row_brewer, $entry_fee, $entry_fee_discount, $entry_discount, $entry_discount_number, $cap_no, $special_discount_number);
+		$total_calc_real = _bcoem_fee_tier_total($totalRows_entries, $totalRows_paid_real, $row_brewer, $entry_fee, $entry_fee_discount, $entry_discount, $entry_discount_number, $cap_no, $special_discount_number);
+
+		$total_array_vouchers[] = ($total_calc_raw - $total_calc_real);
+
+	}
+
+	return array('count' => $vouchers_applied_count, 'total' => array_sum($total_array_vouchers));
+
 }
 
 function total_entries_brewer($bid) {

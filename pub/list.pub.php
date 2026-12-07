@@ -72,6 +72,8 @@ if (($show_scoresheets) && ($user_has_scoresheet)) $user_edit_links .= sprintf("
 
 if (($show_entries) && ($totalRows_log > 0)) $user_edit_links .= sprintf("<a class=\"btn btn-primary\" href=\"#entries\"><i class=\"fa fa-list me-2\"></i>%s</a>",$label_entries);
 
+if (($show_entries) && (session_pref_enabled('prefsVouchers', 1))) $user_edit_links .= sprintf("<a class=\"btn btn-primary\" href=\"#vouchers\"><i class=\"fa fa-ticket me-2\"></i>%s</a>",$label_vouchers);
+
 if (!$add_entry_link_show) $add_entry_button_disable = "disabled";
 
 if (($show_entries) && (!$show_scores)) $user_edit_links .= sprintf("<a class=\"btn btn-primary %s\" href=\"%s\"><i class=\"fa fa-plus-circle me-2\"></i>%s</a>",$add_entry_button_disable,$add_entry_link,$label_add_entry);
@@ -107,7 +109,8 @@ $user_edit_links .= "</div>";
 	</div>
 </div>
 <?php 
-if ($show_entries) include (PUB.'brewer_entries.pub.php'); 
+if (session_pref_enabled('prefsVouchers', 1)) include (PUB.'vouchers.pub.php');
+if ($show_entries) include (PUB.'brewer_entries.pub.php');
 if (!$disable_pay) include (PUB.'pay.pub.php');
 ?>
 

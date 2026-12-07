@@ -678,6 +678,7 @@ if ($setup_free_access == TRUE) {
 			`prefsDisplayWinners` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`prefsDisplayTableAwards` tinyint(1) NOT NULL DEFAULT 1,
 			`prefsEvalAdminTools` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Enable eval progress/tracker/judge-view admin tools.',
+			`prefsVouchers` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Enable voucher/entry-credit features.',
 			`prefsWinnerDelay` int(11) DEFAULT NULL COMMENT 'Hours after last judging date beginning time to delay displaying winners',
 			`prefsDisplayScoresheets` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`prefsScoresheetDelay` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Unix timestamp to display scoresheets to entrants early, ahead of the Results Display date',
@@ -766,6 +767,7 @@ if ($setup_free_access == TRUE) {
 			'prefsDisplayWinners' => 'Y',
 			'prefsDisplayTableAwards' => 1,
 			'prefsEvalAdminTools' => 0,
+			'prefsVouchers' => 0,
 			'prefsWinnerDelay' => '1616974200',
 			'prefsDisplayScoresheets' => 'N',
 			'prefsScoresheetDelay' => NULL,
@@ -828,6 +830,85 @@ if ($setup_free_access == TRUE) {
 		}
 
 		else $output .= "<li class=\"list-group-item\"><span class=\"fa fa-lg fa-check text-success\"></span> <strong> Preferences</strong> placeholder data was added successfully.</li>";
+
+		/**
+		 * --------------------------------------
+		 * Voucher Codes Table
+		 * --------------------------------------
+		 */
+
+		$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+			`id` int(11) NOT NULL AUTO_INCREMENT,
+			`code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+			`credits_granted` int(11) NOT NULL DEFAULT 1,
+			`max_redemptions` int(11) DEFAULT NULL,
+			`redeemed_count` int(11) NOT NULL DEFAULT 0,
+			`expires_at` int(11) DEFAULT NULL,
+			`is_active` tinyint(1) NOT NULL DEFAULT 1,
+			`created_at` int(11) NOT NULL,
+			`updated_at` int(11) DEFAULT NULL,
+			PRIMARY KEY (`id`),
+			UNIQUE KEY `uq_voucher_code` (`code`)
+			) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci
+			", $voucher_codes_db_table);
+		$db_conn->rawQuery($sql);
+		if (!check_setup($voucher_codes_db_table,$database)) {
+			$error_output[] = $db_conn->getLastError();
+			$errors = TRUE;
+			$output .= "<li class=\"list-group-item\"><span class=\"fa fa-lg fa-times text-danger\"></span> The <strong>Voucher Codes</strong> table was NOT installed successfully.</li>";
+		}
+		else $output .= "<li class=\"list-group-item\"><span class=\"fa fa-lg fa-check text-success\"></span> The <strong>Voucher Codes</strong> table was installed successfully.</li>";
+
+		/**
+		 * --------------------------------------
+		 * Voucher Redemptions Table
+		 * --------------------------------------
+		 */
+
+		$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+			`id` int(11) NOT NULL AUTO_INCREMENT,
+			`voucher_code_id` int(11) NOT NULL,
+			`user_id` int(11) NOT NULL,
+			`credits_granted` int(11) NOT NULL DEFAULT 1,
+			`redeemed_at` int(11) NOT NULL,
+			PRIMARY KEY (`id`),
+			UNIQUE KEY `uq_voucher_user_once` (`voucher_code_id`,`user_id`),
+			KEY `idx_redemptions_user` (`user_id`)
+			) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci
+			", $voucher_redemptions_db_table);
+		$db_conn->rawQuery($sql);
+		if (!check_setup($voucher_redemptions_db_table,$database)) {
+			$error_output[] = $db_conn->getLastError();
+			$errors = TRUE;
+			$output .= "<li class=\"list-group-item\"><span class=\"fa fa-lg fa-times text-danger\"></span> The <strong>Voucher Redemptions</strong> table was NOT installed successfully.</li>";
+		}
+		else $output .= "<li class=\"list-group-item\"><span class=\"fa fa-lg fa-check text-success\"></span> The <strong>Voucher Redemptions</strong> table was installed successfully.</li>";
+
+		/**
+		 * --------------------------------------
+		 * Voucher Entry Payments Table
+		 * --------------------------------------
+		 */
+
+		$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+			`id` int(11) NOT NULL AUTO_INCREMENT,
+			`entry_id` int(11) NOT NULL,
+			`user_id` int(11) NOT NULL,
+			`redemption_id` int(11) DEFAULT NULL,
+			`created_at` int(11) NOT NULL,
+			PRIMARY KEY (`id`),
+			UNIQUE KEY `uq_voucher_entry_once` (`entry_id`),
+			KEY `idx_voucher_entry_user` (`user_id`),
+			KEY `idx_voucher_entry_redemption` (`redemption_id`)
+			) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci
+			", $voucher_entry_payments_db_table);
+		$db_conn->rawQuery($sql);
+		if (!check_setup($voucher_entry_payments_db_table,$database)) {
+			$error_output[] = $db_conn->getLastError();
+			$errors = TRUE;
+			$output .= "<li class=\"list-group-item\"><span class=\"fa fa-lg fa-times text-danger\"></span> The <strong>Voucher Entry Payments</strong> table was NOT installed successfully.</li>";
+		}
+		else $output .= "<li class=\"list-group-item\"><span class=\"fa fa-lg fa-check text-success\"></span> The <strong>Voucher Entry Payments</strong> table was installed successfully.</li>";
 
 		// -------------------
 		// Special Best Data Table

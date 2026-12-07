@@ -6094,6 +6094,85 @@ if (!check_update("prefsEvalAdminTools", $prefix."preferences")) {
 
 }
 
+if (!check_update("prefsVouchers", $prefix."preferences")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsVouchers` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Enable voucher/entry-credit features.';", $prefix."preferences");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Vouchers preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Vouchers preference column NOT added to the preferences table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_setup($prefix."voucher_codes", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+		`credits_granted` int(11) NOT NULL DEFAULT 1,
+		`max_redemptions` int(11) DEFAULT NULL,
+		`redeemed_count` int(11) NOT NULL DEFAULT 0,
+		`expires_at` int(11) DEFAULT NULL,
+		`is_active` tinyint(1) NOT NULL DEFAULT 1,
+		`created_at` int(11) NOT NULL,
+		`updated_at` int(11) DEFAULT NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `uq_voucher_code` (`code`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."voucher_codes");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Voucher Codes table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Voucher Codes table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_setup($prefix."voucher_redemptions", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`voucher_code_id` int(11) NOT NULL,
+		`user_id` int(11) NOT NULL,
+		`credits_granted` int(11) NOT NULL DEFAULT 1,
+		`redeemed_at` int(11) NOT NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `uq_voucher_user_once` (`voucher_code_id`,`user_id`),
+		KEY `idx_redemptions_user` (`user_id`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."voucher_redemptions");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Voucher Redemptions table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Voucher Redemptions table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_setup($prefix."voucher_entry_payments", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`entry_id` int(11) NOT NULL,
+		`user_id` int(11) NOT NULL,
+		`redemption_id` int(11) DEFAULT NULL,
+		`created_at` int(11) NOT NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `uq_voucher_entry_once` (`entry_id`),
+		KEY `idx_voucher_entry_user` (`user_id`),
+		KEY `idx_voucher_entry_redemption` (`redemption_id`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."voucher_entry_payments");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Voucher Entry Payments table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Voucher Entry Payments table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
 if (!check_update("jPrefsJudgeStats", $prefix."judging_preferences")) {
 
 	$sql = sprintf("ALTER TABLE `%s` ADD `jPrefsJudgeStats` CHAR(1) NULL DEFAULT 'Y';", $prefix."judging_preferences");

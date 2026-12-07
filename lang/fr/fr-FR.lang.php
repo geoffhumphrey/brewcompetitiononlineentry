@@ -2341,6 +2341,16 @@ $double_encoding_text_003 = "Analyse en cours...";
 $double_encoding_text_004 = "Correction en cours...";
 $double_encoding_text_005 = "Terminé.";
 $label_rows_fixed = "Lignes Corrigées";
+$label_vouchers = "Bons";
+$label_voucher_code = "Code du Bon";
+$label_credits = "Crédits";
+$label_redeem = "Échanger";
+$voucher_text_001 = "Crédits disponibles :";
+$voucher_text_002 = "Chaque crédit couvre des frais d'inscription. Appliquez un crédit à une inscription non payée depuis votre liste d'Inscriptions ci-dessous.";
+$voucher_text_003 = "Entrez le code du bon";
+$label_redemption_history = "Historique des Échanges";
+$label_apply_voucher = "Appliquer un Crédit de Bon";
+$voucher_text_004 = "Souhaitez-vous appliquer un crédit de bon à cette inscription : %s ?";
 
 
 /**

@@ -19,6 +19,29 @@ $table_header7 = $label_actions;
 $style_set_dropdown = "";
 $results_data = FALSE;
 
+// run_update.php creates these tables on every install regardless of
+// whether Vouchers is actually in use, so an existence check alone would
+// show this checkbox unconditionally - row count is what actually tells
+// us there's something to retain or clear.
+$voucher_codes_has_rows = FALSE;
+if (table_exists($prefix."voucher_codes")) {
+    $row_voucher_codes_count = $db_conn->getOne($prefix."voucher_codes", "COUNT(*) as count");
+    if ($row_voucher_codes_count['count'] > 0) $voucher_codes_has_rows = TRUE;
+}
+
+// Same reasoning as voucher_codes_has_rows above - style_types always has
+// its built-in rows (ids 1-15, seeded at install and added to over
+// versions), so an existence/row-count check alone would show this
+// checkbox unconditionally. id >= 16 is the same threshold
+// process_archive.inc.php itself already uses to separate admin-added
+// custom style types from the built-in ones when keepStyleTypes is off.
+$custom_style_types_has_rows = FALSE;
+if (table_exists($style_types_db_table)) {
+    $db_conn->where('id', 16, '>=');
+    $row_custom_style_types_count = $db_conn->getOne($style_types_db_table, "COUNT(*) as count");
+    if ($row_custom_style_types_count['count'] > 0) $custom_style_types_has_rows = TRUE;
+}
+
 if ($action == "edit") {
 
     $judging_scores_archive_table = $prefix."judging_scores_".$row_archive['archiveSuffix'];
@@ -104,11 +127,13 @@ foreach ($style_sets as $style_set) {
                     <input type="checkbox" name="keepSpecialBest" id="retain_5" value="Y"> <?php echo $label_admin_custom_cat; ?>
                 </label>
             </div>
+            <?php if ($custom_style_types_has_rows) { ?>
             <div class="checkbox">
                 <label>
                     <input type="checkbox" name="keepStyleTypes" id="retain_4" value="Y"> <?php echo $label_custom_style_types; ?>
                 </label>
             </div>
+            <?php } ?>
             <div class="checkbox">
                 <label>
                     <input type="checkbox" name="keepDropoff" id="retain_0" value="Y"> <?php echo $label_drop_offs; ?>
@@ -129,6 +154,13 @@ foreach ($style_sets as $style_set) {
                     <input type="checkbox" name="keepSponsors" id="retain_3" value="Y"> <?php echo $label_sponsors; ?>
                 </label>
             </div>
+            <?php if ($voucher_codes_has_rows) { ?>
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox" name="keepVoucherCodes" id="retain_6" value="Y"> Voucher Codes
+                </label>
+            </div>
+            <?php } ?>
         </div>
         <div id="helpBlock" class="help-block" style="margin-top: 10px;"><?php echo $archive_text_012; ?></div>
     </div>

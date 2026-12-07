@@ -192,6 +192,8 @@ if (($logged_in) && ($admin_user) && ($go != "error_page")) { ?>
                     <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=count_by_substyle">Entry Count By Sub-Style</a></li>
                     <?php if ($_SESSION['prefsPaypalIPN'] == 1) { ?>
                     <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=payments">Manage Payments</a></li>
+                    <?php } if (session_pref_enabled('prefsVouchers', 1)) { ?>
+                    <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=vouchers">Manage Vouchers</a></li>
                     <?php } ?>
                     <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=participants">Manage Participants</a></li>
                     <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=judging&amp;action=assign&amp;filter=judges">Assign Judges</a></li>
