@@ -273,7 +273,18 @@ if ($totalRows_log > 0) {
 					// above - so a custom (non-cider) style added while BJCP2025 was active never
 					// matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
 					// as the already-correct lookup in process_brewing.inc.php.
-					$db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_log['brewCategorySort'], $row_log['brewSubCategory']));
+					//
+					// AABC2025 is itself a cascade: cider styles are tagged AABC2025, everything
+					// else is still tagged AABC2022 (see constants.inc.php's own AABC2025 cascade
+					// condition). Cider's numbering was fully reused/renumbered for 2025 (the same
+					// group/num that held an old AABC2022 cider style can hold a different AABC2025
+					// one), so a plain version OR can match the wrong, superseded row - disambiguate
+					// by brewStyleType via style_set_cascade_where(), same as its own condition.
+					if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+						list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+						$db_conn->where("(".$cascade_where.") AND brewStyleGroup = ? AND brewStyleNum = ?", array_merge($cascade_params, array($row_log['brewCategorySort'], $row_log['brewSubCategory'])));
+					}
+					else $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_log['brewCategorySort'], $row_log['brewSubCategory']));
 					$row_style = $db_conn->getOne($prefix."styles", "id,brewStyleType");
 
 					$scoresheet = TRUE;

@@ -38,6 +38,8 @@ $mini_bos_mismatch_alert = "";
 $total_evals_alert = "";
 $single_eval = "";
 $single_evaluation = array();
+$draft_in_progress_alert = "";
+$judge_draft_evals = array();
 $table_assignments_user = array();
 $on_the_fly_display = "";
 $on_the_fly_display_tbody = "";
@@ -104,6 +106,11 @@ $totalRows_table_assignments = $db_conn->count;
 
 $eval_no_evaluations = array();
 
+// Drafts (in-progress autosaves, never finalized) must never leak into this
+// page's scoring tallies/consensus-mismatch detection - a judge still mid-scoring
+// would otherwise look like another judge with a conflicting (blank) score.
+require_once(LIB.'update.lib.php');
+if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
 $row_eval_sub = $db_conn->get($prefix."evaluation");
 $totalRows_eval_sub = $db_conn->count;
 
@@ -717,8 +724,25 @@ if ($totalRows_table_assignments > 0) {
 		$dup_judge_evals_alert .= "</div>";
 	}
 
+	// Build draft-in-progress alert (this judge's own unfinished autosave drafts)
+	if (!empty($judge_draft_evals)) {
+		$draft_in_progress_alert .= "<div class=\"alert alert-warning\">";
+		$draft_in_progress_alert .= sprintf("<p><strong><i class=\"fa fa-pencil\"></i> %s %s</strong></p><p> %s</p>",$label_attention,$evaluation_info_106,$evaluation_info_107);
+		$draft_in_progress_alert .= "<ul>";
+		asort($judge_draft_evals);
+		foreach ($judge_draft_evals as $key => $value) {
+			$draft_in_progress_alert .= "<li>";
+			$draft_in_progress_alert .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$draft_in_progress_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
+			$draft_in_progress_alert .= " (".$label_table." ".$value['table_name'].")";
+			$draft_in_progress_alert .= "</li>";
+		}
+		$draft_in_progress_alert .= "</ul>";
+		$draft_in_progress_alert .= "</div>";
+	}
+
 	// Build single evaluation list alert
-	if (!empty($single_evaluation)) {	
+	if (!empty($single_evaluation)) {
 		$single_eval .= "<div class=\"alert alert-warning\">";
 		$single_eval .= sprintf("<p><strong><i class=\"fa fa-exclamation-circle\"></i> %s</strong></p><p>%s</p>",$label_attention,$evaluation_info_019);
 		$single_eval .= "<ul>";
@@ -844,14 +868,74 @@ if ($totalRows_table_assignments > 0) {
 } // end if ($totalRows_table_assignments > 0)
 
 
+// "Just submitted" confirmation - folds the old standalone reconcile page
+// directly into the dashboard the judge lands on after a fresh submit
+// (eval/process.eval.php redirects here with id=<eid>), scoped to ONLY
+// that one entry so we never spin up a live poller per scored entry on
+// this page. Never shown in admin view - this is "your own" submission.
+$just_submitted_id = ((!$admin) && (isset($id)) && (is_numeric($id)) && ((int)$id > 0)) ? (int)$id : 0;
+$row_just_submitted = null;
+
+if ($just_submitted_id > 0) {
+
+	$query_just_submitted = "SELECT b.brewJudgingNumber, b.brewCategorySort, b.brewSubCategory, b.brewStyle, (e.evalAromaScore+e.evalAppearanceScore+e.evalFlavorScore+e.evalMouthfeelScore+e.evalOverallScore) AS total, e.evalFinalScore FROM ".$prefix."brewing b INNER JOIN ".$prefix."evaluation e ON e.eid=b.id WHERE b.id=? AND e.evalJudgeInfo=?".eval_draft_filter_clause(TRUE)." ORDER BY e.id DESC LIMIT 1";
+	$row_just_submitted = $db_conn->rawQueryOne($query_just_submitted, array($just_submitted_id, $_SESSION['user_id']));
+
+	if (!empty($row_just_submitted)) {
+		if ($_SESSION['prefsDisplaySpecial'] == "J") $just_submitted_number = sprintf("%06s", $row_just_submitted['brewJudgingNumber']);
+		else $just_submitted_number = sprintf("%06s", $just_submitted_id);
+		$just_submitted_style = style_number_const($row_just_submitted['brewCategorySort'], $row_just_submitted['brewSubCategory'], $_SESSION['style_set_display_separator'], 0);
+	}
+
+}
+
 echo $header;
 if (($judging_open) && (empty($table_assign_judge))) echo sprintf("<p>%s</p>",$evaluation_info_009);
 
+if (!empty($row_just_submitted)) {
+	?>
+	<div class="alert alert-success alert-dismissible" id="just-submitted-banner">
+		<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+		<p><i class="fa fa-check-circle me-2"></i><strong><?php echo $evaluation_info_109; ?></strong> <a href="#<?php echo $just_submitted_number; ?>"><?php echo $just_submitted_number." &ndash; ".$just_submitted_style." ".h($row_just_submitted['brewStyle']); ?></a></p>
+		<p class="mb-0"><?php echo $label_your_score; ?>: <strong><?php echo h($row_just_submitted['total']); ?></strong> &ndash; <?php echo $label_your_assigned_score; ?>: <strong><?php echo (!empty($row_just_submitted['evalFinalScore'])) ? h($row_just_submitted['evalFinalScore']) : $label_none; ?></strong></p>
+		<p id="reconcile-waiting" class="text-muted small mt-2 mb-0"><i class="fa fa-spinner fa-spin me-1"></i><?php echo $label_waiting_for_judges; ?></p>
+		<p id="reconcile-others-summary" class="small mt-2 mb-0" style="display:none;"><strong><?php echo $label_other_judges_scores; ?>:</strong> <span id="reconcile-others-values"></span></p>
+		<p id="reconcile-consensus-wrap" class="small mb-0" style="display:none;"><strong><?php echo $label_computed_consensus; ?>:</strong> <span id="reconcile-consensus-value"></span><br><?php echo $evaluation_info_108; ?></p>
+	</div>
+	<script>
+	try { if ($.fn.saveMyForm && $.fn.saveMyForm.clearStorage) $.fn.saveMyForm.clearStorage("scoresheet-form"); } catch (e) {}
+	(function() {
+		var endpoint = "<?php echo $base_url; ?>ajax/check_partner_eval.ajax.php?id=<?php echo $just_submitted_id; ?>";
+		function renderOthers(data) {
+			var others = data.other_judges || [];
+			if (others.length === 0) return;
+			var totals = [];
+			for (var i = 0; i < others.length; i++) totals.push(others[i].total);
+			$("#reconcile-waiting").hide();
+			$("#reconcile-others-values").text(totals.join(", "));
+			$("#reconcile-others-summary").show();
+			if (data.computed_consensus) {
+				$("#reconcile-consensus-value").text(data.computed_consensus);
+				$("#reconcile-consensus-wrap").show();
+			}
+		}
+		function poll() {
+			$.getJSON(endpoint, function(data) {
+				if (String(data.status) === "1") renderOthers(data);
+			});
+		}
+		poll();
+		setInterval(poll, 4000);
+	})();
+	</script>
+	<?php
+}
 
 if (!empty($total_evals_alert)) {
 	if ($judging_open) echo $total_evals_alert;
 }
 
+if (!empty($judge_draft_evals)) echo $draft_in_progress_alert;
 if (!empty($places_alert)) echo $places_alert;
 if (!empty($judge_score_disparity)) echo $jscore_disparity;
 if (!empty($assign_score_mismatch)) echo $assign_score_mismatch;

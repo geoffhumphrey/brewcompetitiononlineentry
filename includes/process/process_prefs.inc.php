@@ -342,6 +342,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 			if (!empty($incremental_limits)) $prefsUserEntryLimitDates = json_encode($incremental_limits);
 
 			$data_2 = array(
+				'prefsVouchers' => sterilize($_POST['prefsVouchers']),
 				'prefsStyleSet' => $prefsStyleSet,
 				'prefsEntryForm' => sterilize($_POST['prefsEntryForm']),
 				'prefsSpecific' => sterilize($_POST['prefsSpecific']),

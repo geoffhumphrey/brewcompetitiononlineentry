@@ -1,0 +1,279 @@
+{
+  "styles": {
+    "1A": {
+      "code": "1A",
+      "name": "LOW-TANNIN CIDERS DRY",
+      "category": "Low-Tannin Cider",
+      "vital_stat_hint": "FG < 1.007 (< 1.8 BRIX)",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "sections": {
+        "comments": "Exhibits characteristics of ciders primarily made from low tannin apples (commonly listed as \"dessert\" or \"culinary\"). Low tannin ciders may be higher in acidity. High tannin characters, such as heavy bitterness, astringency or associated mouthfeel should not be notably present.",
+        "aroma": "Dry ciders may be more wine-like with some esters. Aroma intensity may be low, but aroma should be high quality.",
+        "appearance": "Variable. Clear to brilliant, typically pale to gold in color.",
+        "palate_flavor_mouthfeel": "Medium to high acidity. Dry ciders may present with more acidity. Sugar and acidity should combine in balance to give a refreshing character, neither cloying nor too austere. Low to Medium body. Little to no perceivable tannin, slight to moderate astringency with little bitterness. Softer mouthfeel.",
+        "overall_impression": "Variable, but should be a refreshing drink. Dry ciders must not be too austere. Low tannin cider generally serves well as a \"session\" drink, and suitably accompanies a wide variety of food."
+      }
+    },
+    "1B": {
+      "code": "1B",
+      "name": "LOW-TANNIN CIDERS SWEET",
+      "category": "Low-Tannin Cider",
+      "vital_stat_hint": "FG > 1.007 (> 1.8 BRIX)",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "sections": {
+        "comments": "Exhibits characteristics of ciders primarily made from low tannin apples (commonly listed as \"dessert\" or \"culinary\"). Low tannin ciders may be higher in acidity. High tannin characters, such as heavy bitterness, astringency or associated mouthfeel should not be notably present.",
+        "aroma": "Sweet or low-alcohol ciders may have apple dominant aroma. Aroma intensity may be low, but aromas should be high quality.",
+        "appearance": "Variable. Clear to brilliant, typically pale to gold in color.",
+        "palate_flavor_mouthfeel": "Medium to high acidity. Sweet ciders may present with less acidity. Sugar and acidity should combine in balance to give a refreshing character, neither cloying nor too austere. Low to Medium body. Little to no perceivable tannin, slight to moderate astringency with little bitterness. Softer mouthfeel.",
+        "overall_impression": "Variable, but should be a refreshing drink. Sweet ciders must not be cloying. Low tannin cider generally serves well as a \"session\" drink, and suitably accompanies a wide variety of food."
+      }
+    },
+    "2A": {
+      "code": "2A",
+      "name": "HIGH-TANNIN CIDERS DRY",
+      "category": "High-Tannin Cider",
+      "vital_stat_hint": "FG < 1.007 (< 1.8 BRIX)",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "sections": {
+        "comments": "Exhibits characteristics of ciders primarily made from high tannin apples (i.e. Bittersweet, Bittersharp, commonly listed as \"heirloom\" or \"cider\" apples). May include wild or crab apples. Tannins and some astringency should be present. Sweetness, acidity, and tannins should be in harmony.",
+        "appearance": "Clear to brilliant, pale to deep gold or amber in color.",
+        "aroma": "Low-alcohol ciders may have apple dominant aroma. Dry ciders may be more wine-like with some esters. Aroma intensity varies and may trend high. Aroma should be high quality, offering complexity.",
+        "palate_flavor_mouthfeel": "Acidity varies (generally medium to high) and should balance tannins and sugar. Dry ciders may present with more acidity. Sugar and acidity should combine in balance to give a refreshing character, neither cloying nor too austere. Medium to full body and mouthfeel. Moderate to high tannins should be apparent, in balance with acidity, and sweetness.",
+        "overall_impression": "Should exhibit more distinctive apple character than a low tannin cider. Should not be bland or watery. Dry ciders must not be too austere. Cider may be complex with a long aftertaste."
+      }
+    },
+    "2B": {
+      "code": "2B",
+      "name": "HIGH-TANNIN CIDERS SWEET",
+      "category": "High-Tannin Cider",
+      "vital_stat_hint": "FG > 1.007 (> 1.8 BRIX)",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "sections": {
+        "comments": "Exhibits characteristics of ciders primarily made from high tannin apples (i.e. Bittersweet, Bittersharp, commonly listed as \"heirloom\" or \"cider\" apples). May include wild or crab apples. Tannins and some astringency should be present. Sweetness, acidity, and tannins should be in harmony.",
+        "appearance": "Clear to brilliant, pale to deep gold or amber in color.",
+        "aroma": "Sweet or low-alcohol ciders may have apple dominant aroma. Aroma intensity varies and may trend high. Aroma should be high quality, offering complexity.",
+        "palate_flavor_mouthfeel": "Acidity varies (generally medium to high) and should balance tannins and sugar. Sweet ciders may present with less acidity. Sugar and acidity should combine in balance to give a refreshing character, neither cloying nor too austere. Medium to full body and mouthfeel. Moderate to high tannins should be apparent, in balance with acidity, and sweetness.",
+        "overall_impression": "Should exhibit more distinctive apple character than a low tannin cider. Should not be bland or watery. Sweet ciders must not be cloying. Cider may be complex with a long aftertaste."
+      }
+    },
+    "3A": {
+      "code": "3A",
+      "name": "RED-FLESHED CIDERS DRY",
+      "category": "Red Fleshed Cider",
+      "vital_stat_hint": "FG < 1.007 (< 1.8 BRIX)",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify apples used. Entrants MAY specify additions (i.e. sugar, honey, fruit, wood, and botanicals). Ciders whose color is derived entirely from red-fleshed and/or red-skinned apples belong here. Ciders whose color is derived in whole or in part from added ingredients (i.e. blueberries, grape skins, rose petals, etc.) should be entered in Fruit or Botanical, as appropriate.",
+      "sections": {
+        "comments": "This category includes ciders made from red-fleshed apples (i.e. Mountain Rose, Airlie Red-Flesh, Redfield, Cranberry, Dolgo, Geneva Crab, Niedzwetzkyana, Pink Pearl, etc.). May have a blend of non red-fleshed apples and red-fleshed apples.",
+        "appearance": "Clarity varies from medium to brilliant. Color typically ranges from pale yellow or pink to deep garnet.",
+        "aroma": "Aroma intensity varies. Quality should be high. May have notes of other fruits, especially red-fleshed fruits (i.e. strawberries, raspberries, cranberries, watermelon, etc.). Also can exhibit unique volatile profiles exhibiting other non-fruit characteristics, such as grassiness.",
+        "palate_flavor_mouthfeel": "Low to high flavor intensity with a variable body. May have high levels of bitter and astringent compounds. The cider should be well balanced and integrated.",
+        "overall_impression": "Flavor and aromas can range from subtle to complex. The body of the cider can range from light to heavy. Should be an enjoyable expression of cider made with a specific segment of apples. Balance and quality of flavor profiles should be apparent."
+      }
+    },
+    "3B": {
+      "code": "3B",
+      "name": "RED-FLESHED CIDERS SWEET",
+      "category": "Red Fleshed Cider",
+      "vital_stat_hint": "FG > 1.007 (> 1.8 BRIX)",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify apples used. Entrants MAY specify additions (i.e. sugar, honey, fruit, wood, and botanicals). Ciders whose color is derived entirely from red-fleshed and/or red-skinned apples belong here. Ciders whose color is derived in whole or in part from added ingredients (i.e. blueberries, grape skins, rose petals, etc.) should be entered in Fruit or Botanical, as appropriate.",
+      "sections": {
+        "comments": "This category includes ciders made from red-fleshed apples (i.e. Mountain Rose, Airlie Red-Flesh, Redfield, Cranberry, Dolgo, Geneva Crab, Niedzwetzkyana, Pink Pearl, etc.). May have a blend of red-fleshed and non-red-fleshed apples.",
+        "appearance": "Clarity varies from medium to brilliant. Color typically ranges from pale yellow or pink to deep garnet.",
+        "aroma": "Aroma intensity varies. Quality should be high. May have notes of other fruits, especially red-fleshed fruits (i.e. strawberries, raspberries, cranberries, watermelon, etc.). Also can exhibit unique volatile profiles exhibiting other non-fruit characteristics, such as grassiness.",
+        "palate_flavor_mouthfeel": "Low to high flavor intensity with a variable body. May have high levels of bitter and astringent compounds. The cider should be well balanced and integrated.",
+        "overall_impression": "Flavor and aromas can range from subtle to complex. The body of the cider can range from light to heavy. Should be an enjoyable expression of cider made with a specific segment of apples. Balance and quality of flavor profiles should be apparent. Perries are made predominantly from pears, as cider is from apples. Perries are grouped here by tannin levels. See category specific comments for entry details."
+      }
+    },
+    "4A": {
+      "code": "4A",
+      "name": "LOW-TANNIN PERRIES",
+      "category": "Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "sections": {
+        "comments": "Some culinary pears may contain significant amounts of sorbitol, in which case a \"dry\" perry may give an impression of sweetness due to sorbitol in the pears. Perception of sorbitol as \"sweet\" is highly variable from one person to the next. Hence, entrants should specify sweetness according to actual residual sugar amount, and judges must be aware that they might perceive more sweetness than how the perry was entered.",
+        "appearance": "Cloudy to brilliant. Generally quite pale.",
+        "aroma": "Varies.",
+        "palate_flavor_mouthfeel": "There is a pear character, but not obviously fruity. It tends toward that of a young white wine. No bitterness. Relatively full mouthfeel, low to moderate tannin apparent as astringency.",
+        "overall_impression": "Mild. Only very slight acetification is acceptable. Mousiness, ropy/oily characters are serious faults."
+      }
+    },
+    "4B": {
+      "code": "4B",
+      "name": "HIGH-TANNIN PERRIES",
+      "category": "Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "sections": {
+        "comments": "Some culinary pears may contain significant amounts of sorbitol, in which case a \"dry\" perry may give an impression of sweetness due to sorbitol in the pears. Perception of sorbitol as \"sweet\" is highly variable from one person to the next. Hence, entrants should specify sweetness according to actual residual sugar amount, and judges must be aware that they might perceive more sweetness than how the perry was entered.",
+        "appearance": "Cloudy to brilliant.",
+        "aroma": "Variable. Intensity may trend higher and quality should be high with some complexity. Pear character may be expected.",
+        "palate_flavor_mouthfeel": "There is a pear character. Some slight bitterness may be present. Relatively full body and mouthfeel. Moderate to high tannin apparent as astringency.",
+        "overall_impression": "Should be a moderately complex drink. Only very slight acetification is acceptable. Mousiness, ropy/oily characters are serious faults. Ciders are made predominantly from apples, perries predominantly from pears. The following categories are open to both cider and perry entries, though category descriptions may default to the term \"cider\" appropriate to the vast majority of entries."
+      }
+    },
+    "5A": {
+      "code": "5A",
+      "name": "WOOD/OAKED",
+      "category": "Wood/Oaked Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify process and wood used. Entrants MAY specify apples, pears and other additions used (i.e. sugar, honey, fruit, wood, and botanicals). Entrants MAY specify length of time, aging, origin of barrel and alcohol type (i.e. Kentucky Bourbon) as well as freshness of barrel. Entrants notes critically inform judges. For example, if an entry reads, \"aged in bourbon barrels,\" judges will anticipate a notable presence of bourbon barrel imparted profile. Ciders and perries that are primarily wood/oaked in style should be entered here.",
+      "sections": {
+        "comments": "Barrels, wood chips, spirals, staves, cubes, etc. may be used. Non-oak wood should also be noted on the entry form. Must exhibit some flavors or aromas of wood aging.",
+        "appearance": "Varies from cloudy to brilliant, pale to chestnut in color.",
+        "aroma": "Wood/oaked aromas are anticipated, but should not overwhelm. Aroma intensity may be high. Aroma should be high quality, offering complexity and balance.",
+        "palate_flavor_mouthfeel": "The base cider should be in balance with the wood/oaked flavors present. Wood flavors that overwhelm the base cider would be considered a fault. Wine or spirit character from previous use may be present, and if present, should complement cider. Wine or spirit characters should not be dominant. Body should linger and the underlying cider should contribute. Thin, watery ciders with oak additions may not provide enough body. Non-saccharomyces flavors may be present but should be subtle.",
+        "overall_impression": "Wood and oak flavors should complement the base cider. Flavors should be balanced."
+      }
+    },
+    "6A": {
+      "code": "6A",
+      "name": "SINGLE VARIETAL",
+      "category": "Single Varietal Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify apple or pear varietal used (i.e. Dabinett apple). Entrants MAY specify additions (i.e. sugar, honey, fruit, wood, and botanicals, etc.). Varietal character will be considered in judge evaluation. Fruit selected for single varietal ciders must create high quality cider or perry without the addition of other cultivars or other fruit additions.",
+      "sections": {
+        "comments": "Cider made from a single apple or pear variety.",
+        "appearance": "Varies from cloudy to brilliant, pale to chestnut in color.",
+        "aroma": "Varies. Low to high intensity, should be high quality.",
+        "palate_flavor_mouthfeel": "Varies. Sweet or low-alcohol ciders may have apple dominant aroma and flavor. Dry ciders may be more wine-like with some esters. Specific apple or pear varietal and growing conditions will determine.",
+        "overall_impression": "Flavor and aromas can range from subtle to complex. The body of the cider or perry can range from light to heavy. Should be an enjoyable expression of cider made with a specific apple or perry made with a specific pear. Balance and the quality of flavor profiles should be apparent."
+      }
+    },
+    "7A": {
+      "code": "7A",
+      "name": "FRUIT CO-FERMENTED",
+      "category": "Fruit Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Co-Ferment Ciders are made from apples that are fermented with other fruit(s). Entrants MUST specify all fruits used and indicate primary fruit(s). Entrants MAY indicate the type of fruit addition if it is likely to impact the flavor (i.e. tart cherry). Entrants MAY specify apples used. Entrants MAY specify additions (i.e. sugar, honey, fruit, wood, and botanicals). COMMENTS: Cider with the addition of other fruit. APPEARANCE: Varies. May have colors imparted from fruit. Varies from cloudy to brilliant. Adjuncts typically influence color and clarity. AROMA: Fruity aroma is anticipated. Aroma intensity varies. PALATE (FLAVOR & MOUTHFEEL): Anticipated to be fruity in flavor, but must remain cider-like in nature as opposed to fruit-flavored alcohol. Depending on the fruit added, flavor and mouthfeel may be simple and quick or complex and linger. Puckering and astringency from fruit may be present but should be pleasing and in line with expectations from the fruit (i.e., mango cider should not be astringent, but cranberry should). OVERALL IMPRESSION: The cider should generally be easily drinkable with fruit profile evident and cider notes also present.",
+      "sections": {}
+    },
+    "7B": {
+      "code": "7B",
+      "name": "FRUIT POST-FERMENTATION ADDITION SWEET",
+      "category": "Fruit Cider or Perry",
+      "vital_stat_hint": "FG > 1.007 (> 1.8 BRIX)",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Post Fermentation Ciders have other fruit(s) added after fermentation. Entrants MUST specify all fruits used and indicate primary fruit(s). Entrants MAY indicate the type of fruit addition if it is likely to impact the flavor (i.e. tart cherry). Entrants MAY specify apples used. Entrants MAY specify additions (i.e. sugar, honey, fruit, wood, and botanicals).",
+      "sections": {
+        "comments": "Cider with the addition of other fruit.",
+        "appearance": "Varies. May have colors imparted from fruit. Varies from cloudy to brilliant. Adjuncts typically influence color and clarity.",
+        "aroma": "Fruity aroma is anticipated. Aroma intensity varies.",
+        "palate_flavor_mouthfeel": "Anticipated to be fruity in flavor, but must remain cider-like in nature as opposed to fruit-flavored alcohol. Depending on the fruit added, flavor and mouthfeel may be simple and quick or complex and linger. Puckering and astringency from fruit may be present but should be pleasing and in line with expectations from the fruit (i.e., mango cider should not be astringent, but cranberry should).",
+        "overall_impression": "The cider should generally be easily drinkable with fruit profile evident and cider notes also present."
+      }
+    },
+    "7C": {
+      "code": "7C",
+      "name": "FRUIT POST-FERMENTATION ADDITION DRY",
+      "category": "Fruit Cider or Perry",
+      "vital_stat_hint": "FG < 1.007 (< 1.8 BRIX)",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Post Fermentation Ciders have other fruit(s) added after fermentation. Entrants MUST specify all fruits used and indicate primary fruit(s). Entrants MAY indicate the type of fruit addition if it is likely to impact the flavor (i.e. tart cherry). Entrants MAY specify apples used. Entrants MAY specify additions (i.e. sugar, honey, fruit, wood, and botanicals).",
+      "sections": {
+        "comments": "Cider with the addition of other fruit.",
+        "appearance": "Varies. May have colors imparted from fruit. Varies from cloudy to brilliant. Adjuncts typically influence color and clarity.",
+        "aroma": "Fruity aroma is anticipated. Aroma intensity varies.",
+        "palate_flavor_mouthfeel": "Anticipated to be fruity in flavor, but must remain cider-like in nature as opposed to fruit-flavored alcohol. Depending on the fruit added, flavor and mouthfeel may be simple and quick or complex and linger. Puckering and astringency from fruit may be present but should be pleasing and in line with expectations from the fruit (i.e., mango cider should not be astringent, but cranberry should).",
+        "overall_impression": "The cider should generally be easily drinkable with fruit profile evident and cider notes also present."
+      }
+    },
+    "8A": {
+      "code": "8A",
+      "name": "BOTANICAL HOPPED",
+      "category": "Botanical Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify hop variety or varieties (i.e. Cascade, Amarillo, Citra, Chinook, Simcoe, etc.). Entrants MAY specify apples, pears and other additions used (i.e. sugar, honey, fruit, wood, and botanicals). COMMENTS: Cider or perry with the addition of hops. APPEARANCE: Slight haze to brilliant; pale to deep gold or amber in color. AROMA: Variable. Hop and/or apple aroma anticipated. Hop varieties may provide aromas of: tropical, fruity, citrusy, woody, piney, grassy, herbal, floral, etc. Aroma intensity varies. Should balance hops and apples. PALATE (FLAVOR & MOUTHFEEL): Hop flavor may be present. Varies from dry to sweet. The sweetness of sweet hopped ciders should accentuate hop profile and should not be too cloying. Hop bitterness should be light and may be nonexistent. Light to medium body. Hops may provide bittering. Some tannin may be present for slight astringency. OVERALL IMPRESSION: Should be a moderately complex drink. A distinct hop aroma may be present. Note that freshly-hopped ciders (using wet/fresh hops) may exhibit distinctly different aromas and flavors (i.e. more grassy) than using dried hops.",
+      "sections": {}
+    },
+    "8B": {
+      "code": "8B",
+      "name": "BOTANICAL HERBED",
+      "category": "Botanical Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify herbs and/or spices used. Ciders which include both herbs and spices should be entered in the category that reflects the profile(s) most dominant in the cider. Entrants MAY specify apples, pears, or other additions used (i.e. sugar, honey, fruit, wood, and botanicals). For competition purposes, \"herbs\" typically refer to the leafy, fresh part of a plant, \"spices\" to the root, stem, seed, fruit, flower or bark of the tree or plant (often dried, not fresh).",
+      "sections": {
+        "comments": "Examples of herbs include: basil, lemongrass, lavender, mint, rosemary.",
+        "appearance": "Varies from cloudy to brilliant, pale to amber in color.",
+        "aroma": "Aroma should balance spices used with the flavors of the cider. Aroma intensity varies. Quality should be high. Herb notes may be apparent or understated, but should not overwhelm.",
+        "palate_flavor_mouthfeel": "Herbs used must be in balance and the flavor of cider or perry must be present. Body varies and may linger due to flavors added.",
+        "overall_impression": "Should be a moderately complex drink."
+      }
+    },
+    "8C": {
+      "code": "8C",
+      "name": "BOTANICAL SPICED",
+      "category": "Botanical Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify spices and/or herbs used. Ciders which include both herbs and spices should be entered in the category that reflects the profile(s) most dominant in the cider. Entrants MAY specify apples, pears, or other additions used (i.e. sugar, honey, fruit, wood, and botanicals). For competition purposes, \"herbs\" typically refer to the leafy, fresh part of a plant, \"spices\" to the root, stem, seed, fruit, flower or bark of the tree or plant (often dried, not fresh).",
+      "sections": {
+        "comments": "Examples of spices include: cardamom, cinnamon, allspice, cloves, nutmeg, pepper, turmeric, ginger, mace, saffron, vanilla, black pepper, chiles.",
+        "appearance": "Varies from cloudy to brilliant, pale to amber or chestnut in color.",
+        "aroma": "Aroma should balance spice used with the flavors of the cider. Aroma intensity varies. Quality should be high. Spice notes may be apparent or understated, but should not overwhelm.",
+        "palate_flavor_mouthfeel": "Spices used must be in balance and the flavor of apple cider must be present. Body varies and may linger due to flavors added.",
+        "overall_impression": "Should be a moderately complex drink."
+      }
+    },
+    "9A": {
+      "code": "9A",
+      "name": "SPECIALTY FORTIFIED",
+      "category": "Specialty Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify the process used (i.e. cryoconcentration, fortification, etc.). Entrants MAY specify apples, pears, or additions used (i.e. sugar, honey, fruit, wood, and botanicals). Specialty Fortified entries are typically characterized by a high level of sweetness and a higher level of ABV. Entries in this category should be 10% ABV or higher. Imperial ciders and perries do not belong here.",
+      "sections": {
+        "comments": "Fortified Cider has been strengthened in alcohol either before or after fermentation, including by the addition of spirits. Fortified Cider encompasses ice cider and pommeau, products made in a style similar to ice cider and pommeau, and other products that emulate fortified wine styles such as apple wine and vermouth made with a base of apples and/or pears.",
+        "appearance": "Variable. Medium to dark amber.",
+        "aroma": "Intensity - medium to high. Quality should be high, with anticipated complexity.",
+        "palate_flavor_mouthfeel": "A range of sweetness is acceptable but should be balanced. Tannins may run the spectrum--but shouldn't be distracting. Wood aging of spirits and/or final product is allowable. As such, some oxidation character is allowable, if balanced with the oak and barrel profile.",
+        "overall_impression": "Noticeably higher alcohol should not distract from the overall profile. Should be balanced."
+      }
+    },
+    "9B": {
+      "code": "9B",
+      "name": "SPECIALTY LOW ALCOHOL/ALCOHOL REMOVED",
+      "category": "Specialty Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants must be fermented and MUST specify the process used (i.e. alcohol removed after ferment, ciderkin production, etc.). Entrants MAY specify apples, pears, or additions used (i.e. sugar, honey, fruit, wood, and botanicals, etc.). Low alcohol, \"ciderkin\" style ciders and ciders that have gone through a dealcoholization process belong in this category. The ABV range for this category is 0.5% - 4.5%.",
+      "sections": {
+        "comments": "Low ABV ciders may be made with different processes, including rehydration of apple pomace for pressing and fermenting. Ciders that have been fermented and have alcohol removed will be expected to have some complexity beyond that of fresh juice.",
+        "appearance": "Variable.",
+        "aroma": "Variable. Apple, yeast and any herb/spice/ wood, etc. addition notes may be present.",
+        "palate_flavor_mouthfeel": "Easy to drink with some complexity. Mouthfeel varies.",
+        "overall_impression": "There is no classic profile for this type of cider and the end product will vary widely depending upon the apple varieties used and the methods through which this range of alcohol has been achieved. There are no sweetness parameters. Credit will be given to ciders which demonstrate good body, complexity and balance."
+      }
+    },
+    "9C": {
+      "code": "9C",
+      "name": "SPECIALTY OTHER",
+      "category": "Specialty Cider or Perry",
+      "guide": "NWCiderCup2026",
+      "type": "cider",
+      "description": "Entrants MUST specify apples, pears, and any additions used (i.e. sugar, honey, fruit, wood, and botanicals, etc.). Entrants MUST specify commercial yeast cultures or wild yeast and the processes used (i.e. wild ferment, brettanomyces, Lactobacillus, etc.). Specialty Other is for entries where no other category suits. Entrant notes are of utmost importance for ciders in this category. Processes and ingredients that make the cider not suitable for any other category should be clearly noted.",
+      "sections": {
+        "comments": "May include a variety of process techniques and international cider making techniques. Variety of style in presentation expected for this category, but overriding all should be the complexity of the fermentation.",
+        "appearance": "Varies from cloudy to brilliant, pale to amber in color.",
+        "aroma": "Variable. Aromas may include funky and/or yeast notes.",
+        "palate_flavor_mouthfeel": "Body varies. Flavors such as band-aid, rotting leaves and farmyard may not be considered a fault in this category provided the overall drink is enjoyable, in balance, and those tastes are subtle. May include funky or yeast notes, souring/puckering, overly ripe apples, barnyard notes, funky cheese. Sulfur/ H2S is not acceptable except in minor amounts and not out of balance. Tannins may contribute to astringency.",
+        "overall_impression": "The greatest capacity for expression exists in the judge's overall impression. For instance, if the entrant notes describe a brettanomyces ferment the judges will look for corresponding flavors should be high. Herb/spice notes may be apparent or understated, but should not overwhelm."
+      }
+    }
+  }
+}

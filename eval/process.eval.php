@@ -65,6 +65,28 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 	if ($action == "edit") $id = sterilize($id);
 	if (isset($_POST['eid'])) $eid = sterilize($_POST['eid']);
+
+	// A fresh submit by the judge themselves (not an admin filling in on
+	// someone's behalf) lands back on the dashboard with id=<eid> set, so it
+	// can show the "just submitted" confirmation/live-consensus banner for
+	// that one entry inline, instead of a separate reconcile page.
+	if (($action == "add") && ($view != "admin") && ($_SESSION['userLevel'] > 1)) {
+		$insertGoTo = $base_url."index.php?section=evaluation&go=default&id=".$eid;
+	}
+
+	// A fresh submit reuses this judge's existing autosave draft row for this
+	// entry (if any) rather than always inserting a second row - otherwise
+	// every judge who ever had a draft would trip the Overview dashboard's
+	// duplicate-judge-eval check once they submitted for real.
+	$eval_draft_reuse_id = 0;
+	if ($action == "add") {
+		$db_conn->where('eid', $eid);
+		$db_conn->where('evalJudgeInfo', ($_SESSION['userLevel'] > 1) ? $_SESSION['user_id'] : $evalJudgeInfo);
+		$db_conn->where('evalDraft', '1');
+		$db_conn->orderBy('id', 'DESC');
+		$row_eval_draft_reuse = $db_conn->getOne($prefix."evaluation", "id");
+		if (!empty($row_eval_draft_reuse)) $eval_draft_reuse_id = $row_eval_draft_reuse['id'];
+	}
 	if (isset($_POST['uid'])) $uid = sterilize($_POST['uid']);
 	if (isset($_POST['token'])) $token = sterilize($_POST['token']);
 	if (isset($_POST['evalSpecialIngredients'])) $evalSpecialIngredients = $purifier->purify(sterilize($_POST['evalSpecialIngredients']));
@@ -77,7 +99,16 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 	if (isset($_POST['evalIntangibles'])) $evalIntangibles = $purifier->purify(sterilize($_POST['evalIntangibles']));
 	if (isset($_POST['evalMiniBOS'])) $evalMiniBOS = sterilize($_POST['evalMiniBOS']);
 	if (isset($_POST['evalBottle'])) $evalBottle = sterilize($_POST['evalBottle']);
-	if (isset($_POST['evalBottleNotes'])) $evalBottleNotes = $purifier->purify(sterilize($_POST['evalBottleNotes'])); 
+	if (isset($_POST['evalBottleNotes'])) $evalBottleNotes = $purifier->purify(sterilize($_POST['evalBottleNotes']));
+
+	// Judging Analytics (Part 4) - only a fresh "add" submit represents the
+	// judge's actual initial scoring time; an "edit" resubmit's elapsed-
+	// since-page-load time would not mean the same thing, so it's never
+	// captured there (same soft gap the fork itself had - not a bug to fix).
+	$evalDurationSec = NULL;
+	if (($action == "add") && (session_pref_enabled('jPrefsJudgeStats', 'Y')) && (isset($_POST['evalDurationSec'])) && (is_numeric($_POST['evalDurationSec']))) {
+		$evalDurationSec = (int)sterilize($_POST['evalDurationSec']);
+	}
 	if ((isset($_POST['evalPosition_0'])) && (is_numeric($_POST['evalPosition_0']))) {
 		$evalPosition = $purifier->purify(sterilize($_POST['evalPosition_0']));
 		if ((isset($_POST['evalPosition_1'])) && (is_numeric($_POST['evalPosition_1']))) $evalPosition .= ",".$purifier->purify(sterilize($_POST['evalPosition_1']));
@@ -250,6 +281,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,
+				'evalDurationSec' => $evalDurationSec,
 				'evalBottle' => $evalBottle,
 				'evalBottleNotes' => $evalBottleNotes,
 				'evalPosition' => $evalPosition
@@ -259,14 +291,21 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 		if ($action == "add") {
 
-			$result = $db_conn->insert ($update_table, $data);
+			$data['evalDraft'] = 0;
+			if ($eval_draft_reuse_id > 0) {
+				$db_conn->where('id', $eval_draft_reuse_id);
+				$result = $db_conn->update($update_table, $data);
+			}
+			else $result = $db_conn->insert ($update_table, $data);
+
 			if (!$result) {
 				$error_output[] = $db_conn->getLastError();
 				$errors = TRUE;
 			}
+			else recompute_eval_computed_consensus($eid);
 
 			if (!empty($error_output)) $_SESSION['error_output'] = $error_output;
-			
+
 			if ($errors) $insertGoTo = $_POST['relocate']."&msg=3";
 			$insertGoTo = prep_redirect_link($insertGoTo);
 			$redirect_go_to = sprintf("Location: %s", $insertGoTo);
@@ -277,12 +316,18 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 		if ($action == "edit") {
 
+			// Editing a row that's still flagged as a draft (e.g. a judge resuming
+			// via a direct edit link) finalizes it - never leave evalDraft=1 on a
+			// row the judge just explicitly edited/submitted through this path.
+			$data['evalDraft'] = 0;
+
 			$db_conn->where ('id', $id);
 			$result = $db_conn->update ($update_table, $data);
 			if (!$result) {
 				$error_output[] = $db_conn->getLastError();
 				$errors = TRUE;
 			}
+			else recompute_eval_computed_consensus($eid);
 
 			if (!empty($error_output)) $_SESSION['error_output'] = $error_output;
 
@@ -311,30 +356,26 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalStyle' => $evalStyle, 	
 				'evalSpecialIngredients' => $evalSpecialIngredients, 
 				'evalOtherNotes' => $evalOtherNotes, 
-				'evalAromaScore' => $evalAromaScore, 
-				'evalAromaChecklist' => $evalAromaChecklist, 
-				'evalAromaComments' => $evalAromaComments, 
-				'evalAppearanceScore' => $evalAppearanceScore, 
-				'evalAppearanceChecklist' => $evalAppearanceChecklist, 
-				'evalAppearanceComments' => $evalAppearanceComments, 
-				'evalFlavorScore' => $evalFlavorScore, 
-				'evalFlavorChecklist' => $evalFlavorChecklist, 
-				'evalFlavorComments' => $evalFlavorComments, 
-				'evalMouthfeelScore' => $evalMouthfeelScore, 
-				'evalMouthfeelChecklist' => $evalMouthfeelChecklist, 
-				'evalMouthfeelComments' => $evalMouthfeelComments, 
-				'evalOverallScore' => $evalOverallScore, 
-				'evalOverallComments' => $evalOverallComments, 
-				'evalStyleAccuracy' => $evalStyleAccuracy, 
-				'evalTechMerit' => $evalTechMerit, 
-				'evalIntangibles' => $evalIntangibles, 
-				'evalFlaws' => $evalFlaws, 
-				'evalInitialDate' => time(), 
+				'evalAromaScore' => $evalAromaScore,
+				'evalAromaComments' => $evalAromaComments,
+				'evalAppearanceScore' => $evalAppearanceScore,
+				'evalAppearanceComments' => $evalAppearanceComments,
+				'evalFlavorScore' => $evalFlavorScore,
+				'evalFlavorComments' => $evalFlavorComments,
+				'evalMouthfeelScore' => $evalMouthfeelScore,
+				'evalMouthfeelComments' => $evalMouthfeelComments,
+				'evalOverallScore' => $evalOverallScore,
+				'evalOverallComments' => $evalOverallComments,
+				'evalStyleAccuracy' => $evalStyleAccuracy,
+				'evalTechMerit' => $evalTechMerit,
+				'evalIntangibles' => $evalIntangibles,
+				'evalInitialDate' => time(),
 				'evalUpdatedDate' => time(), 
 				'evalToken' => $token,
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,
+				'evalDurationSec' => $evalDurationSec,
 				'evalBottle' => $evalBottle,
 				'evalBottleNotes' => $evalBottleNotes,
 				'evalPosition' => $evalPosition,
@@ -344,15 +385,22 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 		}
 		
 		if ($action == "add") {
-			
-			$result = $db_conn->insert ($update_table, $data);
+
+			$data['evalDraft'] = 0;
+			if ($eval_draft_reuse_id > 0) {
+				$db_conn->where('id', $eval_draft_reuse_id);
+				$result = $db_conn->update($update_table, $data);
+			}
+			else $result = $db_conn->insert ($update_table, $data);
+
 			if (!$result) {
 				$error_output[] = $db_conn->getLastError();
 				$errors = TRUE;
 			}
+			else recompute_eval_computed_consensus($eid);
 
 			if (!empty($error_output)) $_SESSION['error_output'] = $error_output;
-			
+
 			if ($errors) $insertGoTo = $_POST['relocate']."&msg=3";
 			$insertGoTo = prep_redirect_link($insertGoTo);
 			$redirect_go_to = sprintf("Location: %s", $insertGoTo);
@@ -364,12 +412,18 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 		if ($action == "edit") {
 
+			// Editing a row that's still flagged as a draft (e.g. a judge resuming
+			// via a direct edit link) finalizes it - never leave evalDraft=1 on a
+			// row the judge just explicitly edited/submitted through this path.
+			$data['evalDraft'] = 0;
+
 			$db_conn->where ('id', $id);
 			$result = $db_conn->update ($update_table, $data);
 			if (!$result) {
 				$error_output[] = $db_conn->getLastError();
 				$errors = TRUE;
 			}
+			else recompute_eval_computed_consensus($eid);
 
 			if (!empty($error_output)) $_SESSION['error_output'] = $error_output;
 
@@ -396,7 +450,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 		if ((!empty($_POST['evalAppearanceChecklistDesc'])) && (is_array($_POST['evalAppearanceChecklistDesc']))) $evalAppearanceChecklistDesc = implode(", ",$_POST['evalAppearanceChecklistDesc']);
 		if ((!empty($_POST['evalFlavorChecklistDesc'])) && (is_array($_POST['evalFlavorChecklistDesc']))) $evalFlavorChecklistDesc = implode(", ",$_POST['evalFlavorChecklistDesc']);
 		if ((!empty($_POST['evalMouthfeelChecklistDesc'])) && (is_array($_POST['evalMouthfeelChecklistDesc']))) $evalMouthfeelChecklistDesc = implode(", ",$_POST['evalMouthfeelChecklistDesc']);
-		if ((!empty($_POST['evalOverallChecklistDesc'])) && (is_array($_POST['evalOveralllChecklistDesc']))) $evalOverallChecklistDesc = implode(", ",$_POST['evalOverallChecklistDesc']);
+		if ((!empty($_POST['evalOverallChecklistDesc'])) && (is_array($_POST['evalOverallChecklistDesc']))) $evalOverallChecklistDesc = implode(", ",$_POST['evalOverallChecklistDesc']);
 		if ((!empty($_POST['evalFlaws'])) && (is_array($_POST['evalFlaws']))) $evalFlaws = implode(", ",$_POST['evalFlaws']);
 		
 		// Aroma
@@ -493,6 +547,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,
+				'evalDurationSec' => $evalDurationSec,
 				'evalBottle' => $evalBottle,
 				'evalBottleNotes' => $evalBottleNotes,
 				'evalPosition' => $evalPosition,
@@ -503,14 +558,21 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 		
 		if ($action == "add") {
 
-			$result = $db_conn->insert ($update_table, $data);
+			$data['evalDraft'] = 0;
+			if ($eval_draft_reuse_id > 0) {
+				$db_conn->where('id', $eval_draft_reuse_id);
+				$result = $db_conn->update($update_table, $data);
+			}
+			else $result = $db_conn->insert ($update_table, $data);
+
 			if (!$result) {
 				$error_output[] = $db_conn->getLastError();
 				$errors = TRUE;
 			}
+			else recompute_eval_computed_consensus($eid);
 
 			if (!empty($error_output)) $_SESSION['error_output'] = $error_output;
-			
+
 			if ($errors) $insertGoTo = $_POST['relocate']."&msg=3";
 			$insertGoTo = prep_redirect_link($insertGoTo);
 			$redirect_go_to = sprintf("Location: %s", $insertGoTo);
@@ -521,12 +583,18 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 		if ($action == "edit") {
 
+			// Editing a row that's still flagged as a draft (e.g. a judge resuming
+			// via a direct edit link) finalizes it - never leave evalDraft=1 on a
+			// row the judge just explicitly edited/submitted through this path.
+			$data['evalDraft'] = 0;
+
 			$db_conn->where ('id', $id);
 			$result = $db_conn->update ($update_table, $data);
 			if (!$result) {
 				$error_output[] = $db_conn->getLastError();
 				$errors = TRUE;
 			}
+			else recompute_eval_computed_consensus($eid);
 
 			if (!empty($error_output)) $_SESSION['error_output'] = $error_output;
 

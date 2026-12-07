@@ -40,6 +40,13 @@ $mini_bos_mismatch_alert = "";
 $total_evals_alert = "";
 $single_eval = "";
 $single_evaluation = array();
+$draft_in_progress_alert = "";
+$judge_draft_evals = array();
+// Admin-wide parallel to the two above - those are scoped to the logged-in
+// judge's own drafts and never show for $admin; this surfaces every entry
+// with any judge's draft in progress, admin view only.
+$admin_draft_in_progress_alert = "";
+$draft_evals_admin_alert = array();
 $table_assignments_user = array();
 $on_the_fly_display = "";
 $on_the_fly_display_tbody = "";
@@ -96,6 +103,33 @@ if (($totalRows_session_end > 0) && (time() < $row_session_end['judgingDateEnd']
 if ($row_judging_prefs['jPrefsQueued'] == "Y") $queued = TRUE;
 if (($view == "admin") && ($_SESSION['userLevel'] <= 1)) $admin = TRUE;
 if ($admin) include(DB.'admin_common.db.php');
+
+// Staggered per-table lazy-load for the admin Entry Evaluations view - this
+// exact file/URL now serves three purposes depending on query params:
+//   eval_shell=0 (or JS-disabled)      - full render, unchanged. This is now
+//                                         the explicit opt-OUT/fallback, kept
+//                                         for any caller that doesn't know
+//                                         about the new mode (e.g. print view).
+//   (default - no param, admin only)  - cheap shell: every table's heading,
+//                                         places/teammate/stats, and alert
+//                                         detection all run exactly as
+//                                         before (so the top-of-page alerts
+//                                         and priority-queue data stay
+//                                         correct), but each table's actual
+//                                         entry-row markup is swapped for a
+//                                         small loading placeholder instead
+//                                         of being sent to the browser. This
+//                                         is the normal admin experience now.
+//   eval_table_id=<id>                 - fragment mode: skip every other
+//                                         table's entry loop entirely (not
+//                                         needed for a single-table
+//                                         fragment), render only the
+//                                         requested table's full detail,
+//                                         echo just that fragment, and exit.
+// Admin-only - the judge-facing dashboard (!$admin) is untouched and always
+// gets the original full render regardless of these params.
+$eval_shell_mode = (($admin) && ((!isset($_GET['eval_shell'])) || ($_GET['eval_shell'] != '0')));
+$eval_table_id_filter = (($admin) && (isset($_GET['eval_table_id'])) && (is_numeric($_GET['eval_table_id']))) ? (int)sterilize($_GET['eval_table_id']) : 0;
 
 // If viewing in admin mode, present a quick form for Admins to add an
 // evaluation on behalf of a judge.
@@ -185,7 +219,7 @@ if ((!empty($all_table_ids_eval)) && (table_exists($judging_assignments_db_table
 $judge_names_by_table_eval = array();
 if ((!empty($all_table_ids_eval)) && (table_exists($judging_assignments_db_table)) && (table_exists($prefix."brewer"))) {
 	$placeholders_eval = implode(',', array_fill(0, count($all_table_ids_eval), '?'));
-	$query_judge_names_eval = "SELECT b.assignTable, b.bid, b.assignRound, b.assignTeam, a.brewerFirstName,a.brewerLastName FROM ".$prefix."brewer"." a, ".$judging_assignments_db_table." b WHERE b.assignTable IN (".$placeholders_eval.") AND a.uid = b.bid AND b.assignment='J' ORDER BY b.assignTable, a.brewerLastName, a.brewerFirstName ASC";
+	$query_judge_names_eval = "SELECT b.assignTable, b.bid, b.assignRound, b.assignTeam, b.assignRoles, a.brewerFirstName,a.brewerLastName FROM ".$prefix."brewer"." a, ".$judging_assignments_db_table." b WHERE b.assignTable IN (".$placeholders_eval.") AND a.uid = b.bid AND b.assignment='J' ORDER BY b.assignTable, a.brewerLastName, a.brewerFirstName ASC";
 	$rows_judge_names_eval = $db_conn->rawQuery($query_judge_names_eval, $all_table_ids_eval);
 	foreach ($rows_judge_names_eval as $row_judge_name_eval) {
 		$judge_names_by_table_eval[$row_judge_name_eval['assignTable']][] = $row_judge_name_eval;
@@ -193,9 +227,11 @@ if ((!empty($all_table_ids_eval)) && (table_exists($judging_assignments_db_table
 }
 
 // Mirrors get_evaluation_count("table-unique",...)'s query exactly, batched.
+require_once(LIB.'update.lib.php');
 $eval_count_by_table_eval = array();
 if (!empty($all_table_ids_eval)) {
 	$db_conn->where('evalTable', $all_table_ids_eval, 'in');
+	if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
 	$db_conn->groupBy('evalTable');
 	$rows_eval_counts_eval = $db_conn->get($prefix."evaluation", null, "evalTable, COUNT(DISTINCT eid) as count");
 	foreach ($rows_eval_counts_eval as $row_eval_count_eval) {
@@ -249,6 +285,11 @@ if ($admin) {
 
 }
 
+// Drafts (in-progress autosaves, never finalized) must never leak into this
+// page's scoring tallies/consensus-mismatch detection - a judge still mid-scoring
+// would otherwise look like another judge with a conflicting (blank) score.
+require_once(LIB.'update.lib.php');
+if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
 $row_eval_sub = $db_conn->get($prefix."evaluation");
 $totalRows_eval_sub = $db_conn->count;
 
@@ -371,6 +412,24 @@ if ($admin) {
 
 }
 
+// Admin-only: surface entries with a draft (in-progress, not-yet-submitted)
+// evaluation from any judge - $eval_scores above deliberately excludes
+// drafts (same filter as everywhere else on this page), so without this a
+// table that looks fully scored might still have an outstanding draft.
+// Batched globally here, same as $eval_scores above, not re-queried per table.
+// Keyed by eid => array of draft rows (not just a count) so judging_admin.eval.php
+// can list each draft judge's name and build working Edit/Delete links per draft.
+$draft_eids_admin = array();
+if (($admin) && (check_update("evalDraft", $prefix."evaluation"))) {
+	$db_conn->where("evalDraft", 1);
+	$rows_eval_drafts_admin = $db_conn->get($prefix."evaluation", null, "id, eid, evalJudgeInfo, evalUpdatedDate, evalScoresheet");
+	foreach ($rows_eval_drafts_admin as $row_eval_draft_admin) {
+		$draft_eid_key = $row_eval_draft_admin['eid'];
+		if (!isset($draft_eids_admin[$draft_eid_key])) $draft_eids_admin[$draft_eid_key] = array();
+		$draft_eids_admin[$draft_eid_key][] = $row_eval_draft_admin;
+	}
+}
+
 $total_scored_entries_count = 0;
 $total_entries_count = 0;
 $status_sidebar_table_info = "";
@@ -397,10 +456,16 @@ if ($totalRows_table_assignments > 0) {
 		$table_judges = array();
 		
 		$tbl_id = $row_table_assignments['id'];
+
+		// Fragment mode only ever wants this one table's detail - skip every
+		// other table's work entirely (its alert-array pushes aren't needed
+		// for a single-table fragment response).
+		if (($eval_table_id_filter > 0) && ($tbl_id != $eval_table_id_filter)) continue;
+
 		$tbl_name_disp = $row_table_assignments['tableName'];
 		$tbl_loc_disp = $row_table_assignments['tableLocation'];
 		$tbl_num_disp = $row_table_assignments['tableNumber'];
-		
+
 		// Pulled from the batched locations map above instead of a fresh
 		// get_table_info(...,"location",...) query per table.
 		$row_location_lookup_eval = $judging_locations_by_id_eval[$tbl_loc_disp] ?? null;
@@ -441,6 +506,15 @@ if ($totalRows_table_assignments > 0) {
 			if ((!empty($table_location[1]) && (time() > $table_location[1]))) $disable_add_edit = TRUE;
 
 			$random = random_generator(7,2);
+			// Fragment mode's response is a self-contained table that the
+			// client injects and then initializes DataTables on, in a
+			// separate request from whatever rendered the shell - a fresh
+			// random id here would be useless to the client, which doesn't
+			// know it in advance. Deterministic only in fragment mode; the
+			// shell and full-render paths keep the original random id (the
+			// shell never builds a real <table> here at all, and full-render
+			// has no client-side re-init step that needs to find it by id).
+			if (($eval_table_id_filter > 0) && ($eval_table_id_filter == $tbl_id)) $random = "evaltbl".$tbl_id;
 			// Pulled from the batched counts map above instead of a fresh
 			// assigned_judges() query per table.
 			$assigned_judges = $assigned_judges_by_table_eval[$tbl_id] ?? 0;
@@ -931,7 +1005,7 @@ if ($totalRows_table_assignments > 0) {
 					",$tbl_id,$tbl_id,$tbl_id,$tbl_id,$tbl_id,$tbl_id,$tbl_id,$status_sidebar_timing);
 
 				$status_sidebar_table_info .= "<section class=\"bcoem-sidebar-panel\">";
-				$status_sidebar_table_info .= sprintf("<strong class=\"text-info\"><a href=\"#table%s\">%s</a> - %s</strong> <i class=\"fa fa-xs fa-sync fa-spin icon-sync-table-%s hidden\"></i>",$tbl_id,$tbl_num_disp,$tbl_name_disp,$tbl_id);
+				$status_sidebar_table_info .= sprintf("<strong class=\"text-info\"><a href=\"#table%s\">%s</a> &ndash; %s</strong> <i class=\"fa fa-xs fa-sync fa-spin icon-sync-table-%s hidden\"></i>",$tbl_id,$tbl_num_disp,$tbl_name_disp,$tbl_id);
 				$status_sidebar_table_info .= sprintf("<span style=\"margin-left: 15px;\" class=\"pull-right\"><span class=\"total-evaluations-table-%s\">%s</span> / %s</span>",$tbl_id,$table_scored_entries_count,$table_entries_count);
 				$status_sidebar_table_info .= "</section>";
 
@@ -965,7 +1039,16 @@ if ($totalRows_table_assignments > 0) {
 					// query per table.
 					$row_assigned_judge_names_list = $judge_names_by_table_eval[$tbl_id] ?? array();
 					foreach ($row_assigned_judge_names_list as $row_assigned_judge_names) {
-						$assigned_judge_names_display .= $row_assigned_judge_names['brewerFirstName']." ".$row_assigned_judge_names['brewerLastName'].", ";
+						$assigned_judge_names_display .= $row_assigned_judge_names['brewerFirstName']." ".$row_assigned_judge_names['brewerLastName'];
+						// Role designations (Head Judge/Mini-BOS Judge/Team Lead), if any -
+						// same tokens lib/common.lib.php's table_assignments() and the
+						// output/ files already match against assignRoles.
+						$assigned_judge_designations = array();
+						if (strpos($row_assigned_judge_names['assignRoles'] ?? "", "HJ") !== false) $assigned_judge_designations[] = "HJ";
+						if (strpos($row_assigned_judge_names['assignRoles'] ?? "", "MBOS") !== false) $assigned_judge_designations[] = "MBOS";
+						if (strpos($row_assigned_judge_names['assignRoles'] ?? "", "TL") !== false) $assigned_judge_designations[] = "TL";
+						if (!empty($assigned_judge_designations)) $assigned_judge_names_display .= " [".implode(", ", $assigned_judge_designations)."]";
+						$assigned_judge_names_display .= ", ";
 					}
 
 					$assigned_judge_names_display = rtrim($assigned_judge_names_display, ", ");
@@ -1062,8 +1145,46 @@ if ($totalRows_table_assignments > 0) {
 
 			}
 
-			$table_assignment_entries .= $table_places_display.$table_teammate_display.$table_assignment_stats.$table_assignment_pre.$table_assignment_data.$table_assignment_post;
-			
+			$eval_table_detail_html = $table_assignment_pre.$table_assignment_data.$table_assignment_post;
+
+			if ($eval_table_id_filter > 0) {
+				// Fragment mode, and this is the one table that matched (every
+				// other table already hit the "continue" above) - output just
+				// this table's detail (same content a normal full render would
+				// have put here) and stop; the client already has everywhere
+				// else on the page. $dt_js was only ever appended to for this
+				// one table (every other table hit "continue" before reaching
+				// it), so it's safe to echo straight back - jQuery executes
+				// <script> tags found in HTML passed to .html()/.append(), so
+				// the client's injection step doesn't need to re-derive this.
+				//
+				// index.php started output buffering for this request (see
+				// its top) specifically so this discard is possible - by this
+				// point in a normal request, index.legacy.php has already
+				// echoed the full page's doctype/head/nav/header/sidebar
+				// chrome ahead of this include. ob_clean() throws all of
+				// that away so the response is a bare fragment, not a full
+				// page glued to the front of one.
+				if (ob_get_level() > 0) ob_clean();
+				echo $table_places_display.$table_teammate_display.$table_assignment_stats.$eval_table_detail_html;
+				echo "<script>".$dt_js."evalFragmentLoaded(".$tbl_id.");</script>";
+				exit;
+			}
+
+			if ($eval_shell_mode) {
+				// Shell mode: the alert-array pushes and counts above already
+				// ran exactly as a full render would (nothing here affects
+				// their correctness), but the entry markup itself is replaced
+				// with a lightweight placeholder - the background loader
+				// fetches the real content (the fragment branch above) and
+				// swaps it in once the browser is ready for it.
+				$eval_table_detail_html = "<div class=\"eval-table-loading text-center text-muted\" style=\"padding:25px 10px;\"><i class=\"fa fa-spinner fa-spin fa-2x\"></i><br><small>Loading ".(int)$table_entries_count." ".(($table_entries_count == 1) ? "entry" : "entries")."...</small></div>";
+				$table_assignment_entries .= "<div id=\"eval-table-detail-".$tbl_id."\" data-table-id=\"".$tbl_id."\" data-entry-count=\"".(int)$table_entries_count."\" data-scored-count=\"".(int)$table_scored_entries_count."\">".$eval_table_detail_html."</div>";
+			}
+			else {
+				$table_assignment_entries .= $table_places_display.$table_teammate_display.$table_assignment_stats.$eval_table_detail_html;
+			}
+
 		} // end if (time() > $table_location[0])
 
 	} 
@@ -1090,7 +1211,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($assigned_score_mismatch);
 		foreach ($judge_score_disparity as $key => $value) {
 			$jscore_disparity .= "<li>";
-			$jscore_disparity .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$jscore_disparity .= $value['brewJudgingNumber'];
 			$jscore_disparity .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			if (empty($value['table_name'])) $jscore_disparity .= " (".$label_unassigned_eval.")";
 			else $jscore_disparity .= " (".$label_table." ".$value['table_name'].")";
@@ -1108,7 +1229,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($assigned_score_mismatch);
 		foreach ($assigned_score_mismatch as $key => $value) {
 			$assign_score_mismatch .= "<li>";
-			$assign_score_mismatch .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$assign_score_mismatch .= $value['brewJudgingNumber'];
 			$assign_score_mismatch .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			if (empty($value['table_name'])) $assign_score_mismatch .= " (".$label_unassigned_eval.")";
 			else $assign_score_mismatch .= " (".$label_table." ".$value['table_name'].")";
@@ -1126,7 +1247,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($duplicate_judge_evals_alert);
 		foreach ($duplicate_judge_evals_alert as $key => $value) {
 			$dup_judge_evals_alert .= "<li>";
-			$dup_judge_evals_alert .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$dup_judge_evals_alert .= $value['brewJudgingNumber'];
 			$dup_judge_evals_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			if (empty($value['table_name'])) $dup_judge_evals_alert .= " (".$label_unassigned_eval.")";
 			else $dup_judge_evals_alert .= " (".$label_table." ".$value['table_name'].")";
@@ -1136,15 +1257,51 @@ if ($totalRows_table_assignments > 0) {
 		$dup_judge_evals_alert .= "</div>";
 	}
 
+	// Build draft-in-progress alert (this judge's own unfinished autosave drafts)
+	if (!empty($judge_draft_evals)) {
+		$draft_in_progress_alert .= "<div class=\"alert alert-warning alert-dismissible\">";
+		$draft_in_progress_alert .= sprintf("<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\"><span aria-hidden=\"true\">&times;</span></button><p><strong><i class=\"fa fa-pencil\"></i> %s %s</strong></p><p> %s</p>",$label_attention,$evaluation_info_106,$evaluation_info_107);
+		$draft_in_progress_alert .= "<ul>";
+		asort($judge_draft_evals);
+		foreach ($judge_draft_evals as $key => $value) {
+			$draft_in_progress_alert .= "<li>";
+			$draft_in_progress_alert .= $value['brewJudgingNumber'];
+			$draft_in_progress_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
+			$draft_in_progress_alert .= " (".$label_table." ".$value['table_name'].")";
+			$draft_in_progress_alert .= "</li>";
+		}
+		$draft_in_progress_alert .= "</ul>";
+		$draft_in_progress_alert .= "</div>";
+	}
+
+	// Build admin-wide draft-in-progress alert (any judge's unfinished
+	// autosave draft, not just the logged-in judge's own - $draft_in_progress_alert
+	// above never applies to $admin).
+	if (!empty($draft_evals_admin_alert)) {
+		$admin_draft_in_progress_alert .= "<div class=\"alert alert-warning alert-dismissible\">";
+		$admin_draft_in_progress_alert .= sprintf("<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\"><span aria-hidden=\"true\">&times;</span></button><p><strong><i class=\"fa fa-pencil\"></i> %s Draft Evaluations In Progress</strong></p><p>The following entries have one or more judge evaluations saved as a draft, but not yet submitted. These are excluded from scoring/consensus tallies until submitted.</p>",$label_attention);
+		$admin_draft_in_progress_alert .= "<ul>";
+		asort($draft_evals_admin_alert);
+		foreach ($draft_evals_admin_alert as $key => $value) {
+			$admin_draft_in_progress_alert .= "<li>";
+			$admin_draft_in_progress_alert .= $value['brewJudgingNumber'];
+			$admin_draft_in_progress_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
+			$admin_draft_in_progress_alert .= " (".$label_table." ".$value['table_name'].")";
+			$admin_draft_in_progress_alert .= "</li>";
+		}
+		$admin_draft_in_progress_alert .= "</ul>";
+		$admin_draft_in_progress_alert .= "</div>";
+	}
+
 	// Build single evaluation list alert
-	if (!empty($single_evaluation)) {	
+	if (!empty($single_evaluation)) {
 		$single_eval .= "<div class=\"alert alert-warning alert-dismissible\">";
 		$single_eval .= sprintf("<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\"><span aria-hidden=\"true\">&times;</span></button><p><strong><i class=\"fa fa-exclamation-circle\"></i> %s</strong></p><p>%s</p>",$label_attention,$evaluation_info_019);
 		$single_eval .= "<ul>";
 		asort($single_evaluation);
 		foreach ($single_evaluation as $key => $value) {
 			$single_eval .= "<li>";
-			$single_eval .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$single_eval .= $value['brewJudgingNumber'];
 			$single_eval .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			$single_eval .= " (".$label_table." ".$value['table_name'].")";
 			$single_eval .= "</li>";
@@ -1161,7 +1318,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($table_places_alert);
 		foreach ($table_places_alert as $key => $value) {
 			$places_alert .= "<li>";
-			$places_alert .= "<a href=\"#table".$value['table_id']."\">".$label_table." ".$value['table_name']."</a>";
+			$places_alert .= $label_table." ".$value['table_name'];
 			$places_alert .= "</li>";
 		}
 		$places_alert .= "</ul>";
@@ -1176,7 +1333,7 @@ if ($totalRows_table_assignments > 0) {
 		asort($mini_bos_mismatch);
 		foreach ($mini_bos_mismatch as $key => $value) {
 			$mini_bos_mismatch_alert .= "<li>";
-			$mini_bos_mismatch_alert .= "<a href=\"#".$value['brewJudgingNumber']."\">".$value['brewJudgingNumber']."</a>";
+			$mini_bos_mismatch_alert .= $value['brewJudgingNumber'];
 			$mini_bos_mismatch_alert .= " - ".style_number_const($value['brewCategorySort'],$value['brewSubCategory'],$_SESSION['style_set_display_separator'],0)." ".$value['brewStyle'];
 			$mini_bos_mismatch_alert .= " (".$label_table." ".$value['table_name'].")";
 			$mini_bos_mismatch_alert .= "</li>";
@@ -1220,7 +1377,7 @@ if ($totalRows_table_assignments > 0) {
 			$top_alert .= "<ul class=\"list-inline\">";
 			asort($eval_no_evaluations);
 			foreach ($eval_no_evaluations as $value) {
-				$top_alert .= "<li><a href=\"#".$value."\">".$value."</a></li>";
+				$top_alert .= "<li>".$value."</li>";
 			}
 			$top_alert .= "</ul>";
 			$top_alert .= "</section>";
@@ -1296,6 +1453,154 @@ if ($totalRows_table_assignments > 0) {
 	            $dropdown.find('button').text($(this).text()).append(' <span class="caret"></span>');
 	        });
 	    });
+
+<?php if ($eval_shell_mode) { ?>
+	    // Staggered per-table lazy-load for the admin Entry Evaluations shell.
+	    // Each table on the page starts as a "Loading..." placeholder
+	    // (#eval-table-detail-<id>); this fetches each table's real detail,
+	    // one at a time, from this same URL/file in fragment mode
+	    // (eval_table_id=<id>), and injects the response in place. Loading
+	    // one table at a time (rather than in parallel) is deliberate - the
+	    // actual bottleneck this is working around is the browser building a
+	    // huge DOM and initializing thousands of tooltip/fancybox bindings in
+	    // one synchronous burst, not server/DB time, so fetching everything
+	    // at once would just move that same burst to right after page load.
+	    var evalTableState = {}; // tableId -> 'loading' | 'done' (absent == not yet started)
+	    var evalQueue = [];
+
+	    function evalTableIds() {
+	        // DOM order matches tableNumber ASC - the shell renders tables in
+	        // that order, same as the original full render always did.
+	        var ids = [];
+	        $('[id^="eval-table-detail-"]').each(function() {
+	            ids.push(parseInt($(this).data('table-id'), 10));
+	        });
+	        return ids;
+	    }
+
+	    function evalBuildQueue() {
+	        evalQueue = evalTableIds();
+	    }
+
+	    // Re-sort the queue by distance from the current scroll position, on
+	    // every scroll - whatever's nearest the viewport loads next. Not a
+	    // hard gate - everything still loads eventually regardless of
+	    // scrolling, this just changes the order.
+	    function evalDistanceFromView(tableId, viewTop) {
+	        var el = $('#eval-table-detail-' + tableId);
+	        if (el.length === 0) return Number.MAX_VALUE;
+	        return Math.abs(el.offset().top - viewTop);
+	    }
+
+	    function evalReorderByScroll() {
+	        if (evalQueue.length <= 1) return;
+	        var viewTop = $(window).scrollTop();
+	        evalQueue.sort(function(a, b) {
+	            return evalDistanceFromView(a, viewTop) - evalDistanceFromView(b, viewTop);
+	        });
+	    }
+
+	    function evalFragmentUrl(tableId) {
+	        // pathname+search, never .href - a stray hash in the URL would
+	        // otherwise land ahead of the query params this appends, which
+	        // the server would just treat as part of the fragment and never
+	        // see, silently breaking the fetch.
+	        var url = window.location.pathname + window.location.search;
+	        url = url.replace(/([?&])(eval_shell|eval_table_id)=[^&]*/g, '$1').replace(/[?&]+$/, '').replace(/\?&/, '?');
+	        var sep = (url.indexOf('?') === -1) ? '?' : '&';
+	        return url + sep + 'eval_shell=1&eval_table_id=' + tableId;
+	    }
+
+	    // Called by the small inline <script> the fragment response itself
+	    // includes (right after that table's markup, same pattern as the
+	    // dt_js block above) once that table's DataTable has been
+	    // initialized - the table is guaranteed to already be in the live
+	    // DOM by the time this runs, since jQuery executes injected <script>
+	    // tags in document order after inserting the surrounding markup.
+	    window.evalFragmentLoaded = function(tableId) {
+
+	        evalTableState[tableId] = 'done';
+
+	        // Scoped to just this table's container - app.min.js already runs
+	        // these site-wide once on initial page load, so re-running them
+	        // unscoped here would double-initialize every table that was
+	        // already loaded.
+	        var container = $('#eval-table-detail-' + tableId);
+	        container.find('[data-toggle="tooltip"]').tooltip();
+	        container.find('[data-tooltip="true"]').tooltip();
+	        container.find('.modal-window-link').fancybox({
+	            toolbar: false,
+	            smallBtn: true,
+	            buttons: ["close"],
+	            iframe: { css: { height: '600px' }, attr: { scrolling: "auto" }, preload: true }
+	        });
+	        // app.min.js's own ".hide-loader"/".modal-window-link" click
+	        // bindings are non-delegated ($(".hide-loader").click(...)), so
+	        // they only ever attached to elements already in the DOM at
+	        // initial page load - without re-binding them here too, clicking
+	        // View/Print/Delete on a lazy-loaded entry would leave #loader-submit
+	        // stuck showing instead of being hidden the same way it already
+	        // is for every entry that loaded with the initial page.
+	        container.find('.hide-loader, .modal-window-link').on('click', function() { $('#loader-submit').hide(); });
+
+	evalLoadNext();
+    };
+
+	    function evalLoadTable(tableId) {
+
+	        if (evalTableState[tableId] === 'loading' || evalTableState[tableId] === 'done') return;
+	        evalTableState[tableId] = 'loading';
+
+	        var idx = evalQueue.indexOf(tableId);
+	        if (idx !== -1) evalQueue.splice(idx, 1);
+
+	        $.get(evalFragmentUrl(tableId), function(html) {
+	            // jQuery executes any <script> tags in html once inserted -
+	            // that's what calls evalFragmentLoaded() above.
+	            $('#eval-table-detail-' + tableId).html(html);
+	        }).fail(function() {
+	            // Already spliced out of evalQueue above, so the background
+	            // loop has nothing left to retry on its own - this table
+	            // would otherwise sit on "Loading..." forever with no way
+	            // out short of a full page refresh. Show a manual retry
+	            // button instead.
+	            delete evalTableState[tableId];
+	            $('#eval-table-detail-' + tableId).html(
+	                '<div class="eval-table-loading text-center text-danger" style="padding:25px 10px;">' +
+	                '<i class="fa fa-exclamation-triangle fa-2x"></i><br>' +
+	                '<small>This table failed to load.</small><br>' +
+	                '<button type="button" class="btn btn-sm btn-default eval-table-retry" data-table-id="' + tableId + '" style="margin-top:8px;"><i class="fa fa-refresh"></i> Retry</button>' +
+	                '</div>'
+	            );
+	            evalLoadNext();
+	        });
+
+	    }
+
+	    function evalLoadNext() {
+	        if (evalQueue.length === 0) return;
+	        evalLoadTable(evalQueue[0]);
+	    }
+
+	    evalBuildQueue();
+	    evalLoadNext();
+
+	    var evalScrollTimer = null;
+	    $(window).on('scroll', function() {
+	        if (evalScrollTimer) return;
+	        evalScrollTimer = setTimeout(function() {
+	            evalScrollTimer = null;
+	            evalReorderByScroll();
+	        }, 400);
+	    });
+
+	    $(document).on('click', '.eval-table-retry', function(e) {
+	        e.preventDefault();
+	        var tableId = parseInt($(this).data('table-id'), 10);
+	        $('#eval-table-detail-' + tableId).html('<div class="eval-table-loading text-center text-muted" style="padding:25px 10px;"><i class="fa fa-spinner fa-spin fa-2x"></i><br><small>Retrying...</small></div>');
+	        evalLoadTable(tableId);
+	    });
+<?php } ?>
 	});
 
 </script>
@@ -1313,7 +1618,7 @@ foreach ($date_submitted as $key => $value) {
 	$show_submitted += 1;
 	if ($show_submitted <=20) {
 		$submitted_date = getTimeZoneDateTime($_SESSION['prefsTimeZone'], $value['date_submitted'], $_SESSION['prefsDateFormat'],  $_SESSION['prefsTimeFormat'], "short", "date-time");
-		$latest_submitted_accordion .= sprintf("<li><a href=\"#%s\">%s</a> - %s%s: %s (%s) - Score: %s</li>",$value['brewJudgingNumber'],$value['brewJudgingNumber'],$value['brewCategorySort'],$value['brewSubCategory'],$value['brewStyle'],$submitted_date,$value['consensus_score']);
+		$latest_submitted_accordion .= sprintf("<li>%s - %s%s: %s (%s) - Score: %s</li>",$value['brewJudgingNumber'],$value['brewCategorySort'],$value['brewSubCategory'],$value['brewStyle'],$submitted_date,$value['consensus_score']);
 	}
 }
 
@@ -1326,7 +1631,7 @@ foreach ($date_submitted as $key => $value) {
 	$show_updated += 1;
 	if ($show_updated <=20) {
 		$updated_date = getTimeZoneDateTime($_SESSION['prefsTimeZone'], $value['date_updated'], $_SESSION['prefsDateFormat'], $_SESSION['prefsTimeFormat'], "short", "date-time");
-		$latest_updated_accordion .= sprintf("<li><a href=\"#%s\">%s</a> - %s%s: %s (%s) - Score: %s</li>",$value['brewJudgingNumber'],$value['brewJudgingNumber'],$value['brewCategorySort'],$value['brewSubCategory'],$value['brewStyle'],$updated_date,$value['consensus_score']);
+		$latest_updated_accordion .= sprintf("<li>%s - %s%s: %s (%s) - Score: %s</li>",$value['brewJudgingNumber'],$value['brewCategorySort'],$value['brewSubCategory'],$value['brewStyle'],$updated_date,$value['consensus_score']);
 	}
 }
 
@@ -1336,7 +1641,7 @@ if (!$admin) {
 }
 
 $show_alerts = TRUE;
-if ((empty($total_evals_alert)) && (empty($places_alert)) && (empty($judge_score_disparity)) && (empty($assign_score_mismatch)) && (empty($dup_judge_evals_alert)) && (empty($single_evaluation)) && (empty($mini_bos_mismatch_alert))) $show_alerts = FALSE;
+if ((empty($total_evals_alert)) && (empty($places_alert)) && (empty($judge_score_disparity)) && (empty($assign_score_mismatch)) && (empty($dup_judge_evals_alert)) && (empty($single_evaluation)) && (empty($mini_bos_mismatch_alert)) && (empty($judge_draft_evals)) && (empty($draft_evals_admin_alert))) $show_alerts = FALSE;
 
 // Counts Sidebar
 
@@ -1421,10 +1726,49 @@ $status_sidebar .= "</div>";
 $status_sidebar .= "</div>"; // end panel-body
 $status_sidebar .= "</div>"; // end panel panel-info
 
+// "Just submitted" confirmation - folds the old standalone reconcile page
+// directly into the dashboard the judge lands on after a fresh submit
+// (eval/process.eval.php redirects here with id=<eid>), scoped to ONLY
+// that one entry so we never spin up a live poller per scored entry on
+// this page. Never shown in admin view - this is "your own" submission.
+$just_submitted_banner = "";
+$just_submitted_id = ((!$admin) && (isset($id)) && (is_numeric($id)) && ((int)$id > 0)) ? (int)$id : 0;
+$row_just_submitted = null;
+
+if ($just_submitted_id > 0) {
+
+	$query_just_submitted = "SELECT b.brewJudgingNumber, b.brewCategorySort, b.brewSubCategory, b.brewStyle, (e.evalAromaScore+e.evalAppearanceScore+e.evalFlavorScore+e.evalMouthfeelScore+e.evalOverallScore) AS total, e.evalFinalScore FROM ".$prefix."brewing b INNER JOIN ".$prefix."evaluation e ON e.eid=b.id WHERE b.id=? AND e.evalJudgeInfo=?".eval_draft_filter_clause(TRUE)." ORDER BY e.id DESC LIMIT 1";
+	$row_just_submitted = $db_conn->rawQueryOne($query_just_submitted, array($just_submitted_id, $_SESSION['user_id']));
+
+	if (!empty($row_just_submitted)) {
+
+		if ($_SESSION['prefsDisplaySpecial'] == "J") $just_submitted_number = sprintf("%06s", $row_just_submitted['brewJudgingNumber']);
+		else $just_submitted_number = sprintf("%06s", $just_submitted_id);
+
+		$just_submitted_style = style_number_const($row_just_submitted['brewCategorySort'], $row_just_submitted['brewSubCategory'], $_SESSION['style_set_display_separator'], 0);
+
+		$just_submitted_banner .= "<div class=\"alert alert-success alert-dismissible\" id=\"just-submitted-banner\">";
+		$just_submitted_banner .= "<button type=\"button\" class=\"close\" data-dismiss=\"alert\" aria-label=\"Close\"><span aria-hidden=\"true\">&times;</span></button>";
+		$just_submitted_banner .= "<p><i class=\"fa fa-check-circle\"></i> <strong>".$evaluation_info_109."</strong> ".$just_submitted_number." &ndash; ".$just_submitted_style." ".h($row_just_submitted['brewStyle'])."</p>";
+		$just_submitted_banner .= "<p class=\"mb-0\">".$label_your_score.": <strong>".h($row_just_submitted['total'])."</strong>";
+		$just_submitted_banner .= " &ndash; ".$label_your_assigned_score.": <strong>".((!empty($row_just_submitted['evalFinalScore'])) ? h($row_just_submitted['evalFinalScore']) : $label_none)."</strong></p>";
+		$just_submitted_banner .= "<p id=\"reconcile-waiting\" class=\"text-muted small\" style=\"margin-top:8px;\"><i class=\"fa fa-spinner fa-spin\"></i> ".$label_waiting_for_judges."</p>";
+		$just_submitted_banner .= "<p id=\"reconcile-others-summary\" class=\"small\" style=\"display:none; margin-top:8px;\"><strong>".$label_other_judges_scores.":</strong> <span id=\"reconcile-others-values\"></span></p>";
+		$just_submitted_banner .= "<p id=\"reconcile-consensus-wrap\" class=\"small\" style=\"display:none;\"><strong>".$label_computed_consensus.":</strong> <span id=\"reconcile-consensus-value\"></span><br>".$evaluation_info_108."</p>";
+		$just_submitted_banner .= "</div>";
+
+	}
+
+}
+
 $left_side = "";
+
+if (!empty($just_submitted_banner)) $left_side .= $just_submitted_banner;
 
 if ($show_alerts) {
 	$left_side .= "<div id=\"all-alerts\" class=\"collapse in\">";
+	if (!empty($judge_draft_evals)) $left_side .= $draft_in_progress_alert;
+	if (!empty($draft_evals_admin_alert)) $left_side .= $admin_draft_in_progress_alert;
 	if (!empty($total_evals_alert)) $left_side .= $total_evals_alert;
 	if (!empty($places_alert)) $left_side .= $places_alert;
 	if (!empty($judge_score_disparity)) $left_side .= $jscore_disparity;
@@ -1460,6 +1804,7 @@ if (!empty($on_the_fly_display)) $left_side .= $on_the_fly_display;
 <a name="top"></a>
 <div class="row">
 	<div class="col-xs-12 col-sm-6 col-md-9">
+		<p><a class="btn btn-default" href="<?php echo $base_url."index.php?section=admin&amp;go=evaluation&amp;action=overview"; ?>"><span class="fa fa-chart-simple"></span> <?php echo $label_admin; ?>: Judging Progress</a></p>
 		<?php 
 		include (EVALS.'import_scores.eval.php');
 		echo $buttons_small_viewport;
@@ -1473,6 +1818,46 @@ if (!empty($on_the_fly_display)) $left_side .= $on_the_fly_display;
 		<?php echo $status_sidebar; ?>
 	</div>
 </div>
+
+<?php if (!empty($row_just_submitted)) { ?>
+<script>
+try { if ($.fn.saveMyForm && $.fn.saveMyForm.clearStorage) $.fn.saveMyForm.clearStorage("scoresheet-form"); } catch (e) {}
+
+(function() {
+
+	var endpoint = "<?php echo $base_url; ?>ajax/check_partner_eval.ajax.php?id=<?php echo $just_submitted_id; ?>";
+
+	function renderOthers(data) {
+
+		var others = data.other_judges || [];
+		if (others.length === 0) return;
+
+		var totals = [];
+		for (var i = 0; i < others.length; i++) totals.push(others[i].total);
+
+		$("#reconcile-waiting").hide();
+		$("#reconcile-others-values").text(totals.join(", "));
+		$("#reconcile-others-summary").show();
+
+		if (data.computed_consensus) {
+			$("#reconcile-consensus-value").text(data.computed_consensus);
+			$("#reconcile-consensus-wrap").show();
+		}
+
+	}
+
+	function poll() {
+		$.getJSON(endpoint, function(data) {
+			if (String(data.status) === "1") renderOthers(data);
+		});
+	}
+
+	poll();
+	setInterval(poll, 4000);
+
+})();
+</script>
+<?php } ?>
 
 <?php if (($action == "success") && ($view == "clear")) { ?>
 <script type="text/javascript">

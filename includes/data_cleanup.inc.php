@@ -421,6 +421,46 @@ if ((isset($_SESSION['loginUsername'])) && ($_SESSION['userLevel'] == 0)) {
 
 		} // END if (($go == "custom") || ($go == "purge-all"))
 
+		// Voucher redemption/usage history only - never voucher_codes
+		// itself, even under "purge-all".
+		if (($go == "voucher") || ($go == "purge-all")) {
+
+			$count_results = 0;
+			$count_results_actual = 0;
+
+			$purge_array = array();
+			if (table_exists($prefix."voucher_redemptions")) $purge_array[] = $prefix."voucher_redemptions";
+			if (table_exists($prefix."voucher_entry_payments")) $purge_array[] = $prefix."voucher_entry_payments";
+
+			foreach ($purge_array as $db_table) {
+
+				$sql_purge = sprintf("TRUNCATE %s",$db_table);
+				$db_conn->rawQuery($sql_purge);
+				$count_results_actual += 1;
+				if ($db_conn->getLastErrno() === 0) $count_results += 1;
+
+			}
+
+			// redeemed_count is a running counter on voucher_codes itself, not
+			// derived live from voucher_redemptions - now that the redemption
+			// history backing it is gone, every code needs to read 0 again or
+			// it would still look partially/fully redeemed (and could wrongly
+			// block future redemptions against max_redemptions) despite the
+			// history that produced that count no longer existing.
+			if (table_exists($prefix."voucher_codes")) {
+				$count_results_actual += 1;
+				$result = $db_conn->rawQuery(sprintf("UPDATE %s SET redeemed_count = 0", $prefix."voucher_codes"));
+				if ($db_conn->getLastErrno() === 0) $count_results += 1;
+			}
+
+			if ($count_results == $count_results_actual) $status = 1;
+
+			$redirect = $base_url."index.php?section=admin&msg=26";
+			$redirect = prep_redirect_link($redirect);
+			$redirect_go_to = sprintf("Location: %s", $redirect);
+
+		} // END if (($go == "voucher") || ($go == "purge-all"))
+
 		if (($go == "availability") || ($go == "purge-all")) {
 
 			$count_results = 0;

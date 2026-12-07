@@ -35,7 +35,7 @@ if (isset($_SESSION['user_id'])) {
 	elseif ($section == "notes") {
 
 		// @single
-		$db_conn->where("brewerJudgeNotes IS NOT NULL");
+		$db_conn->where("(brewerJudgeNotes IS NOT NULL OR (brewerDietRestrictions IS NOT NULL AND brewerDietRestrictions <> 'None'))");
 		$rows_brewer = $db_conn->get($brewer_db_table);
 		$row_brewer = ($rows_brewer && count($rows_brewer) > 0) ? $rows_brewer[0] : null;
 		$totalRows_brewer = $db_conn->count;

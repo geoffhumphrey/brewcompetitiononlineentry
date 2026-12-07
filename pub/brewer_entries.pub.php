@@ -138,6 +138,14 @@ if ($_SESSION['prefsEval'] == 1) {
 $disable_label_print = FALSE;
 $disable_label_print_count = 0;
 
+// One-time credit balance lookup (not per-row) for the per-row Apply Voucher
+// icon below - same balance applies to every entry on this page.
+$voucher_apply_available_credits = 0;
+if (session_pref_enabled('prefsVouchers', 1)) {
+	require_once (LIB.'vouchers.lib.php');
+	$voucher_apply_available_credits = voucher_available_credits($_SESSION['user_id'], $prefix, $db_conn);
+}
+
 if ($totalRows_log > 0) {
 
 	foreach ($rows_log as $row_log) {
@@ -145,6 +153,7 @@ if ($totalRows_log > 0) {
 		// include (DB.'styles.db.php');
 		$print_forms_link = "";
 		$edit_link = "";
+		$voucher_apply_link = "";
 		$required_info = "";
 		$bottles_cans_li = "";
 		$collapse_info = "";
@@ -300,7 +309,18 @@ if ($totalRows_log > 0) {
 					// above - so a custom (non-cider) style added while BJCP2025 was active never
 					// matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
 					// as the already-correct lookup in process_brewing.inc.php.
-					$db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_log['brewCategorySort'], $row_log['brewSubCategory']));
+					//
+					// AABC2025 is itself a cascade: cider styles are tagged AABC2025, everything
+					// else is still tagged AABC2022 (see constants.inc.php's own AABC2025 cascade
+					// condition). Cider's numbering was fully reused/renumbered for 2025 (the same
+					// group/num that held an old AABC2022 cider style can hold a different AABC2025
+					// one), so a plain version OR can match the wrong, superseded row - disambiguate
+					// by brewStyleType via style_set_cascade_where(), same as its own condition.
+					if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+						list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+						$db_conn->where("(".$cascade_where.") AND brewStyleGroup = ? AND brewStyleNum = ?", array_merge($cascade_params, array($row_log['brewCategorySort'], $row_log['brewSubCategory'])));
+					}
+					else $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_log['brewCategorySort'], $row_log['brewSubCategory']));
 					$row_style = $db_conn->getOne($prefix."styles", "id,brewStyleType");
 
 					$scoresheet = TRUE;
@@ -608,6 +628,22 @@ if ($totalRows_log > 0) {
 			$delete_link = sprintf("<a class=\"hide-loader\" role=\"button\" data-bs-toggle=\"tooltip\" data-bs-placement=\"top\" data-bs-title=\"%s\"><i class=\"fa fa-fw fa-lg fa-trash-can text-muted\"></i></a>",$brewer_entries_text_015);
 		}
 
+		// Apply Voucher - spends one banked credit to mark this single unpaid
+		// entry paid. Posts to a shared hidden form (added once below the
+		// entries table/cards) instead of navigating via a bare GET href -
+		// this spends a credit and flips brewPaid, so it needs this page's
+		// own CSRF token the same way every other state-changing action
+		// here already gets one, rather than the bare-GET-icon-link
+		// convention this originally shipped with (which carried no CSRF
+		// protection at all, since process.inc.php's token check only runs
+		// for POST). Not wired through js_source/app.pub.js's shared
+		// a[data-confirm] handler, since that handler only ever navigates
+		// via the link's own href and has no support for submitting a form.
+		if (($voucher_apply_available_credits > 0) && ($row_log['brewPaid'] != 1)) {
+			$voucher_apply_warning = sprintf("%s %s", sprintf($voucher_text_004, $entry_name), $label_undone);
+			$voucher_apply_link = sprintf("<a class=\"hide-loader me-1 voucher-apply-trigger\" role=\"button\" href=\"javascript:void(0);\" data-bs-toggle=\"tooltip\" title=\"%s\" data-voucher-entry-id=\"%d\" data-voucher-confirm=\"%s\"><i class=\"fa fa-fw fa-lg fa-ticket\"></i></a>", $label_apply_voucher." - ".$entry_name, (int)$row_log['id'], $voucher_apply_warning);
+		}
+
 		$entry_output .= "<td nowrap class=\"d-print-none\">";
 
 		if ($scoresheet) {
@@ -642,7 +678,9 @@ if ($totalRows_log > 0) {
 			if (($row_log['brewPaid'] == 1) && ($_SESSION['contestEntryFee'] > 0)) {
 				$delete_link = sprintf("<a class=\"hide-loader\" role=\"button\" data-bs-toggle=\"tooltip\" data-bs-placement=\"top\" title=\"%s\"><i class=\"fa fa-lg fa-trash-can text-muted\"></i></a>",$brewer_entries_text_015);
 			}
-			$entry_output .= "<span class=\"me-1\">".$delete_link."</span>";
+
+			if (!empty($voucher_apply_link)) $entry_output .= "<span class=\"me-1\">".$voucher_apply_link."</span>";
+			$entry_output .= "<span class=\"me-1\">".$delete_link."</span>";			
 
 		}
 
@@ -763,9 +801,9 @@ if ($totalRows_log > 0) {
 			}
 			$entry_output_cards .= "</div>";
 
-			// -- Delete Button		
+			// -- Delete Button
 			$entry_output_cards .= "<div class=\"col-4\">";
-			$entry_output_cards .= sprintf("<div class=\"text-center\">%s</div>", $delete_link);
+			$entry_output_cards .= sprintf("<div class=\"text-center\">%s%s</div>", (!empty($voucher_apply_link)) ? " ".$voucher_apply_link : "", $delete_link);
 			$entry_output_cards .= "</div>";
 								
 			$entry_output_cards .= "</div>"; // end row
@@ -890,3 +928,47 @@ if (($totalRows_log > 0) && ($entry_window_open >= 1)) {
 <?php } // end if (($totalRows_log > 0) && ($entry_window_open >= 1))
 if ($entry_window_open == 0) echo sprintf("<p>%s %s.</p>",$brewer_entries_text_013, $entry_open);
 ?>
+
+<?php if ($voucher_apply_available_credits > 0) { ?>
+<!-- Shared hidden form + confirm modal for every "Apply Voucher" icon above
+     (table rows and cards both reuse the same $voucher_apply_link markup) -
+     a single POST target distinguished by the posted entry id, rather than
+     a separate <form> per row. -->
+<form id="voucherApplyForm" method="post" action="<?php echo $base_url; ?>includes/process.inc.php?section=<?php echo $section; ?>&amp;go=<?php echo $go; ?>&amp;action=apply_voucher_to_entry" style="display:none;">
+    <input type="hidden" name="user_session_token" value="<?php if (isset($_SESSION['user_session_token'])) echo htmlspecialchars($_SESSION['user_session_token'], ENT_QUOTES, 'UTF-8'); ?>">
+    <input type="hidden" name="id" id="voucher_apply_entry_id" value="">
+</form>
+<div class="modal fade" id="voucherApplyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title"><?php echo h($label_please_confirm); ?></h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="voucherApplyModalBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal"><?php echo h($label_cancel); ?></button>
+                <button type="button" class="btn btn-primary" id="voucherApplyModalYes" data-bs-dismiss="modal"><?php echo h($label_yes); ?></button>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="text/javascript" language="javascript">
+$(document).ready(function() {
+	// Apply Voucher now posts a token-protected form instead of navigating
+	// via a bare GET href, so this spend-a-credit action requires this
+	// page's own CSRF token rather than being triggerable by a crafted
+	// link/image while the brewer is logged in elsewhere.
+	$(document).on('click', 'a.voucher-apply-trigger', function(e) {
+		e.preventDefault();
+		var $link = $(this);
+		$('#voucher_apply_entry_id').val($link.data('voucher-entry-id'));
+		$('#voucherApplyModalBody').text($link.data('voucher-confirm'));
+		$('#voucherApplyModalYes').off('click').on('click', function() {
+			$('#voucherApplyForm').trigger('submit');
+		});
+		$('#voucherApplyModal').modal('show');
+	});
+});
+</script>
+<?php } ?>

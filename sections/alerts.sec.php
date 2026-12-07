@@ -466,7 +466,7 @@ if ($msg != "default") {
         <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
         <p><span class="fa fa-lg fa-exclamation-triangle"></span> <strong>Data Cleanup Available</strong></p>
         <p>Some entries in your database appear to have leftover double-encoded characters from a previously-fixed display bug (for example, an ampersand showing as <code>&amp;amp;</code> instead of <code>&amp;</code>). A one-time cleanup tool is available to correct this.</p>
-        <p><a href="<?php echo $base_url; ?>cleanup_double_encoding.php" class="btn btn-warning btn-sm" target="_blank" rel="noopener">Run Cleanup Tool</a></p>
+        <p><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=double_encoding" class="btn btn-warning btn-sm">Run Cleanup Tool</a></p>
     </div>
 <?php } ?>
 

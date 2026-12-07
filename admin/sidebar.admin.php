@@ -114,10 +114,21 @@ if ($logged_in) {
 	$admin_sidebar_body .= "<span class=\"pull-right\"><small><i class=\"fa fa-xs fa-circle text-success entry-update-indicator\"></i></small> ".$currency_symbol."<span id=\"admin-dashboard-total-fees\">".number_format($total_fees,2)."</span></span>";
 	$admin_sidebar_body .= "</div>";
 
+	
+
 	$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
-	$admin_sidebar_body .= "<strong class=\"text-info me-1\">Total Fees Paid</strong> <i id=\"icon-sync-total-fees-paid\" class=\"fa fa-xs fa-sync fa-spin ms-1 hidden\"></i>";
+	$admin_sidebar_body .= "<strong class=\"text-info me-1\">Total Fees Paid</strong> ";
+	if (session_pref_enabled('prefsVouchers', 1)) $admin_sidebar_body .= "<small>(Less Vouchers)</small>";
+	$admin_sidebar_body .= " <i id=\"icon-sync-total-fees-paid\" class=\"fa fa-xs fa-sync fa-spin ms-1 hidden\"></i>";
 	$admin_sidebar_body .= "<span class=\"pull-right\"><a href=\"".$base_url."index.php?section=admin&amp;go=entries&amp;view=paid\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"View all paid entries\"><small><i class=\"fa fa-xs fa-circle text-success entry-update-indicator\"></i></small> ".$currency_symbol."<span id=\"admin-dashboard-total-fees-paid\">".number_format($total_fees_paid,2)."</span></a></span>";
 	$admin_sidebar_body .= "</div>";
+
+	if (session_pref_enabled('prefsVouchers', 1)) {
+		$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
+		$admin_sidebar_body .= "<strong class=\"text-info me-1\">Vouchers Redeemed</strong>";
+		$admin_sidebar_body .= "<span class=\"pull-right\"><a href=\"".$base_url."index.php?section=admin&amp;go=vouchers\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Manage vouchers\">".(int)$total_fees_paid_vouchers['count']." / ".$currency_symbol.number_format($total_fees_paid_vouchers['total'],2)."</a></span>";
+		$admin_sidebar_body .= "</div>";
+	}
 
 	$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
 	$admin_sidebar_body .= "<span><strong class=\"text-info\">Tables Planning Mode </strong>";
@@ -129,8 +140,36 @@ if ($logged_in) {
 
 		$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
 		$admin_sidebar_body .= "<strong class=\"text-info me-1\">Evaluations</strong> <i id=\"icon-sync-evaluation-count-total\" class=\"fa fa-xs fa-sync fa-spin ms-1 hidden\"></i>";
-		$admin_sidebar_body .= "<span class=\"pull-right\"><small><i class=\"fa fa-xs fa-circle text-success eval-update-indicator\"></i></small> <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Total evaluations\"><span id=\"admin-dashboard-evaluation-count-total\">".get_evaluation_count('total')."</span></a> / <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Entries with evaluations\"><span id=\"admin-dashboard-evaluation-count\">".get_evaluation_count('unique')."</span></a></span>";
+		$admin_sidebar_body .= "<span class=\"pull-right\">";
+		
+		$admin_sidebar_body .= "<small><i class=\"fa fa-xs fa-circle text-success eval-update-indicator\"></i></small> ";
+		$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Total evaluations\"><span id=\"admin-dashboard-evaluation-count-total\">".get_evaluation_count('total')."</span></a> / <a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Entries with evaluations\"><span id=\"admin-dashboard-evaluation-count\">".get_evaluation_count('unique')."</span></a>";
+
+		$admin_sidebar_body .= "</span>";
 		$admin_sidebar_body .= "</div>";
+
+		if (session_pref_enabled('prefsEvalAdminTools', 1)) {
+			$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
+			$admin_sidebar_body .= "<strong>&nbsp;</strong>";
+			$admin_sidebar_body .= "<span class=\"pull-right\">";
+			$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=overview\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Overview snapshot of judging session data.\">Progress</a>";
+			$admin_sidebar_body .= " | ";
+			$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=judge_view\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Review all electronic evaluations submitted by a selected judge.\">Judge Evals</a>";
+			$admin_sidebar_body .= " | ";
+			$admin_sidebar_body .= "<a href=\"".$base_url."index.php?section=admin&amp;go=evaluation&amp;action=entrant_tracker\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Track Best of Show placement/judging status for selected entrants or categories.\">Tracker</a>";
+			$admin_sidebar_body .= "</span>";
+			$admin_sidebar_body .= "</div>";
+		}
+
+		if (session_pref_enabled('jPrefsJudgeStats', 'Y')) {
+			$judging_analytics_sidebar_stats = get_all_judges_analytics_stats();
+			if (!empty($judging_analytics_sidebar_stats['judges'])) {
+				$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
+				$admin_sidebar_body .= "<strong class=\"text-info\">Judging Analytics</strong>";
+				$admin_sidebar_body .= "<span class=\"pull-right\"><a href=\"".$base_url."index.php?section=admin&amp;go=judging_analytics\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Per-judge comment length and scoring time averages.\">".h($judging_analytics_sidebar_stats['avg_words'])." words average</a></span>";
+				$admin_sidebar_body .= "</div>";
+			}
+		}
 
 	}
 

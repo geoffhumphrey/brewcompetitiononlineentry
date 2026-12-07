@@ -6010,9 +6010,188 @@ if (!check_update("brewBottlesCounted", $prefix."brewing")) {
 
 	$sql = sprintf("ALTER TABLE `%s` ADD `brewBottlesCounted` TINYINT(3) UNSIGNED NULL DEFAULT NULL COMMENT 'Number of bottles actually counted for this entry at check-in.';", $prefix."brewing");
 	$result = $db_conn->rawQuery($sql);
-	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the ability for stewards to record the actual bottle count at check-in, flagging entries where it doesn't match what the brewer promised or what's required (Admin &gt; Entries).</li>";
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the ability for admins or staff to record the actual bottle count at check-in, flagging entries where it doesn't match what the brewer promised or what's required (Admin &gt; Entries).</li>";
 	else {
 		$v3300_update .= "<li class=\"text-danger\">Bottles Counted column NOT added to the brewing table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("brewerDietRestrictions", $prefix."brewer")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `brewerDietRestrictions` varchar(255) NULL DEFAULT NULL COMMENT 'Judge/steward/staff dietary restrictions for meal planning - \"None\" or a free-text description.';", $prefix."brewer");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added a dedicated Dietary Restrictions field for judges, stewards, and staff.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Dietary Restrictions column NOT added to the brewer table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("brewStyleGuidelineSections", $prefix."styles")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `brewStyleGuidelineSections` TEXT NULL DEFAULT NULL COMMENT 'JSON-encoded full official guideline sections (keys vary by body); NULL falls back to brewStyleInfo/ComEx/Entry.';", $prefix."styles");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) {
+
+		$v3300_update .= "<li>Added support for full official style guidelines. With a click of a button on any scoresheet, judges can now reference the full guideline text without leaving the app. Only applies to the latest BJCP, AABC, BA, and NW Cider Cup styles.</li>";
+
+		// Populate the column immediately, in the same pass - this is the only time this
+		// ever needs to run (the column only gets added once), and doing it here means
+		// every installation gets the actual guideline text the moment they update, with
+		// no separate manual/CLI step. See backfill_style_guideline_sections()'s own
+		// comment for why this one function backs both this and the standalone dev tool.
+		$backfill_result = backfill_style_guideline_sections($db_conn, $prefix);
+		$v3300_update .= "<li>Populated style guideline text for ".$backfill_result['matched']." styles.</li>";
+
+	}
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Style Guideline Sections column NOT added to the styles table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("evalDraft", $prefix."evaluation")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `evalDraft` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'draft/autosave flag - excluded from scoring tallies.';", $prefix."evaluation");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added server-side draft autosave support for in-progress judge scoresheets.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Evaluation draft column NOT added to the evaluation table.</li>";
+		$error_count++;
+	}
+
+}
+
+// Informational only - a system-computed average of judges' scores, kept entirely separate
+// from the judge-entered evalFinalScore ("Assigned Score") so the existing manual
+// consensus-entry/mismatch-warning workflow is never touched. May be removed later
+// if this turns out superfluous once the new dashboards are in real use.
+if (!check_update("evalComputedConsensus", $prefix."evaluation")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `evalComputedConsensus` DECIMAL(4,1) NULL DEFAULT NULL COMMENT 'System-computed average of judges scores - informational only, never overwrites evalFinalScore.';", $prefix."evaluation");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added a system-computed consensus indicator for the new Judging Progress dashboard.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Evaluation computed-consensus column NOT added to the evaluation table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("prefsEvalAdminTools", $prefix."preferences")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsEvalAdminTools` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Enable eval progress/tracker/judge-view admin tools.';", $prefix."preferences");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Judging Progress, Entrant and Category Tracker, and Judge Evaluation admin tools preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Eval admin tools preference column NOT added to the preferences table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("prefsVouchers", $prefix."preferences")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsVouchers` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Enable voucher/entry-credit features.';", $prefix."preferences");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Vouchers preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Vouchers preference column NOT added to the preferences table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_setup($prefix."voucher_codes", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+		`credits_granted` int(11) NOT NULL DEFAULT 1,
+		`max_redemptions` int(11) DEFAULT NULL,
+		`redeemed_count` int(11) NOT NULL DEFAULT 0,
+		`expires_at` int(11) DEFAULT NULL,
+		`is_active` tinyint(1) NOT NULL DEFAULT 1,
+		`created_at` int(11) NOT NULL,
+		`updated_at` int(11) DEFAULT NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `uq_voucher_code` (`code`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."voucher_codes");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Voucher Codes table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Voucher Codes table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_setup($prefix."voucher_redemptions", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`voucher_code_id` int(11) NOT NULL,
+		`user_id` int(11) NOT NULL,
+		`credits_granted` int(11) NOT NULL DEFAULT 1,
+		`redeemed_at` int(11) NOT NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `uq_voucher_user_once` (`voucher_code_id`,`user_id`),
+		KEY `idx_redemptions_user` (`user_id`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."voucher_redemptions");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Voucher Redemptions table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Voucher Redemptions table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_setup($prefix."voucher_entry_payments", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`entry_id` int(11) NOT NULL,
+		`user_id` int(11) NOT NULL,
+		`redemption_id` int(11) DEFAULT NULL,
+		`created_at` int(11) NOT NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `uq_voucher_entry_once` (`entry_id`),
+		KEY `idx_voucher_entry_user` (`user_id`),
+		KEY `idx_voucher_entry_redemption` (`redemption_id`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."voucher_entry_payments");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Voucher Entry Payments table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Voucher Entry Payments table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("jPrefsJudgeStats", $prefix."judging_preferences")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `jPrefsJudgeStats` CHAR(1) NULL DEFAULT 'Y';", $prefix."judging_preferences");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the ability to track judge analytics (average comment length and scoring duration) on the new Judging Analytics admin report.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Judge analytics preference column NOT added to the judging_preferences table.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("evalDurationSec", $prefix."evaluation")) {
+
+	$sql = sprintf("ALTER TABLE `%s` ADD `evalDurationSec` INT(10) NULL DEFAULT NULL COMMENT 'Seconds spent on initial scoresheet submission.';", $prefix."evaluation");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added scoring-duration tracking to evaluations, feeding the new Judging Analytics admin report.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Evaluation duration column NOT added to the evaluation table.</li>";
 		$error_count++;
 	}
 

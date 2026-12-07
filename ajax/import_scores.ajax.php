@@ -4,6 +4,7 @@ ob_start();
 require('../paths.php');
 require(CONFIG.'bootstrap.php');
 include (LIB.'admin.lib.php');
+require_once(LIB.'update.lib.php');
 ini_set('display_errors', 0); // Change to 0 for prod; change to 1 for testing.
 ini_set('display_startup_errors', 0); // Change to 0 for prod; change to 1 for testing.
 error_reporting(0); // Change to error_reporting(0) for prod; change to E_ALL for testing.
@@ -22,8 +23,33 @@ if ((isset($_SESSION['session_set_'.$prefix_session])) && (isset($_SESSION['logi
 	$eval_arr = array();
 	$evalPlace = array();
 
+	// Optional scope for the Overview page's per-table/per-session "Import
+	// This Table"/"Import This Session" buttons - the shared import_scores()
+	// JS helper (js_includes/admin_ajax.min.js, used by this page and by
+	// Manage Scores/Manage Entry Evaluations/Manage Tables) makes a plain
+	// GET, so these arrive as $_GET, not $_POST. A bare click from those
+	// other screens passes neither param, so the import stays exactly as
+	// unscoped (whole-competition) as before.
+	$scope_table_id = 0;
+	$scope_table_ids = array();
+	if ((isset($_GET['table_id'])) && (is_numeric($_GET['table_id']))) {
+		$scope_table_id = (int)sterilize($_GET['table_id']);
+	}
+	elseif ((isset($_GET['session_id'])) && (is_numeric($_GET['session_id']))) {
+		$db_conn->where('tableLocation', (int)sterilize($_GET['session_id']));
+		$rows_scope_tables = $db_conn->get($prefix."judging_tables", null, "id");
+		foreach ($rows_scope_tables as $row_scope_table) $scope_table_ids[] = (int)$row_scope_table['id'];
+	}
+
 	// First, query DB to see if any evaluations have been recorded
 
+	// Draft (autosaved, not yet submitted) rows are never real evaluations -
+	// excluded here the same way get_evaluation_count()/eval_draft_filter_clause()
+	// callers elsewhere exclude them, so an in-progress draft can never be
+	// mistaken for a second judge's real score during import.
+	if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
+	if ($scope_table_id > 0) $db_conn->where('evalTable', $scope_table_id);
+	elseif (!empty($scope_table_ids)) $db_conn->where('evalTable', $scope_table_ids, 'IN');
 	$row_eval = $db_conn->get($prefix."evaluation");
 	$totalRows_eval = $db_conn->count;
 
@@ -81,6 +107,7 @@ if ((isset($_SESSION['session_set_'.$prefix_session])) && (isset($_SESSION['logi
 			// Query the evaluation table and return the evaluations associated with the entry
 			$db_conn->returnType = 'array';
 			$db_conn->where ('eid', $value);
+			if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
 			$row_evals = $db_conn->get($prefix."evaluation");
 			$totalRows_evals = $db_conn->count;
 

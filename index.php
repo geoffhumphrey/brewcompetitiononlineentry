@@ -13,6 +13,16 @@ require_once ('paths.php');
 require_once (CONFIG.'bootstrap.php');
 if (!HOSTED) require_once (DB.'mods.db.php');
 
+// Admin Entry Evaluations lazy-load fragment requests (see
+// eval/dashboard.eval.php's eval_table_id mode) exit() partway through this
+// same request, after index.legacy.php has already echoed the surrounding
+// page chrome (nav, header, sidebar) ahead of it. Buffering output from here
+// lets dashboard.eval.php discard that chrome with ob_clean() right before
+// echoing just the one table's fragment, instead of the client receiving a
+// full page's chrome glued to the front of what's meant to be a bare
+// fragment response.
+if ((isset($_GET['eval_table_id'])) && (is_numeric($_GET['eval_table_id']))) ob_start();
+
 header('Expires: Sat, 26 Jul 1997 05:00:00 GMT');
 header('Last-Modified: ' . gmdate( 'D, d M Y H:i:s' ) . ' GMT');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -98,7 +108,7 @@ if ($section == "admin") {
 
     if ($_SESSION['userLevel'] == 0) {
         // Cached for the session so this scan runs at most once per login, not on every
-        // admin/default.admin.php hit. Cleared by cleanup_double_encoding.php after a live run.
+        // admin/default.admin.php hit. Cleared by ajax/double_encoding.ajax.php after a live run.
         if (!isset($_SESSION['double_encoding_checked'])) {
             $_SESSION['double_encoding_detected'] = has_double_encoded_data($db_conn);
             $_SESSION['double_encoding_checked'] = true;

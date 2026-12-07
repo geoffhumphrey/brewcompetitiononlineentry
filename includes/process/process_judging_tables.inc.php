@@ -603,8 +603,21 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 				else $chosen_style_set = $_SESSION['prefsStyleSet'];
 
-				$query_style = "SELECT id FROM ".$styles_db_table." WHERE (brewStyleVersion=? OR brewStyleOwn='custom') AND brewStyleGroup=? AND brewStyleNum=?";
-				$row_style = $db_conn->rawQueryOne($query_style, array($chosen_style_set, $row_entry['brewCategorySort'], $row_entry['brewSubCategory']));
+				// AABC2025 is itself a cascade: cider styles are tagged AABC2025, everything
+				// else is still tagged AABC2022 (see constants.inc.php's own AABC2025 cascade
+				// condition). Cider's numbering was fully reused/renumbered for 2025 (the same
+				// group/num that held an old AABC2022 cider style can hold a different AABC2025
+				// one), so a plain version OR can match the wrong, superseded row - disambiguate
+				// by brewStyleType via style_set_cascade_where(), same as its own condition.
+				if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+					list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+					$query_style = "SELECT id FROM ".$styles_db_table." WHERE (".$cascade_where.") AND brewStyleGroup=? AND brewStyleNum=?";
+					$row_style = $db_conn->rawQueryOne($query_style, array_merge($cascade_params, array($row_entry['brewCategorySort'], $row_entry['brewSubCategory'])));
+				}
+				else {
+					$query_style = "SELECT id FROM ".$styles_db_table." WHERE (brewStyleVersion=? OR brewStyleOwn='custom') AND brewStyleGroup=? AND brewStyleNum=?";
+					$row_style = $db_conn->rawQueryOne($query_style, array($chosen_style_set, $row_entry['brewCategorySort'], $row_entry['brewSubCategory']));
+				}
 
 				$style_id = $row_style['id'];
 

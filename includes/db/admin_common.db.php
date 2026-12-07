@@ -95,6 +95,10 @@ $total_fees_paid = total_fees_paid($_SESSION['contestEntryFee'], $_SESSION['cont
 $total_fees_unpaid = ($total_fees - $total_fees_paid);
 $total_nopay_received = total_nopay_received($go, "default", $_SESSION['comp_id']);
 
+// Gated on the pref (not just on vouchers existing) so installs that don't
+// use Vouchers never pay for this second dashboard-wide pass.
+$total_fees_paid_vouchers = (session_pref_enabled('prefsVouchers', 1)) ? total_fees_paid_vouchers($_SESSION['contestEntryFee'], $_SESSION['contestEntryFee2'], $_SESSION['contestEntryFeeDiscount'], $_SESSION['contestEntryFeeDiscountNum'], $_SESSION['contestEntryCap'], $_SESSION['contestEntryFeePasswordNum']) : array('count' => 0, 'total' => 0);
+
 if (($go == "default") || ($go == "participants")) {
 	$sql = "SELECT COUNT(DISTINCT brewBrewerId) as 'count' FROM ".$prefix."brewing";
 	$params_with_entries = array();

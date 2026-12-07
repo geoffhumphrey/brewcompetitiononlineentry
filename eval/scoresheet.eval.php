@@ -118,11 +118,26 @@ else {
 
 if (isset($_POST['participants'])) $eval_source = 0;
 
+// If a draft (autosaved, not yet submitted) already exists for this judge
+// on this entry, its own evalScoresheet - not the session's current default
+// or an incoming sort param - decides which template renders below;
+// otherwise re-entering a draft after the competition's scoresheet
+// preference changed (or, in TESTING mode, after choosing a different type
+// than today's default) would silently load the wrong form.
+if ($action == "add") {
+  $db_conn->where('eid', $id);
+  $db_conn->where('evalJudgeInfo', $judge_id);
+  $db_conn->where('evalDraft', '1');
+  $db_conn->orderBy('id', 'DESC');
+  $row_eval_draft_type = $db_conn->getOne($prefix."evaluation", "evalScoresheet");
+  if (!empty($row_eval_draft_type)) $sort = $row_eval_draft_type['evalScoresheet'];
+}
+
 if (empty($row_judging_prefs['jPrefsScoresheet'])) $judging_scoresheet = 1;
 elseif (!isset($_SESSION['jPrefsScoresheet'])) $judging_scoresheet = 1;
 else $judging_scoresheet = $_SESSION['jPrefsScoresheet'];
 
-if (is_numeric($sort)) $judging_scoresheet = $sort; 
+if (is_numeric($sort)) $judging_scoresheet = $sort;
 
 if ($judging_scoresheet == 1) {
   $output_form = "full_output.eval.php";
@@ -194,12 +209,28 @@ if ($action == "add") {
 
     else $chosen_style_set = $_SESSION['prefsStyleSet'];
 
-    // A custom style is tagged with the literal active style set at creation time
-    // (process_styles.inc.php), never with the cider-only BJCP2025 exception applied
-    // above - so a custom (non-cider) style added while BJCP2025 was active never
-    // matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
-    // as the already-correct lookup in process_brewing.inc.php.
-    $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory']));
+    if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+      // AABC2025 is itself a cascade, same idea as BJCP2025/BJCP2026 above, but
+      // split by style type rather than category letter: cider styles are tagged
+      // AABC2025, everything else is still tagged AABC2022 (see constants.inc.php's
+      // own AABC2025 cascade condition). Unlike BJCP's cascades, brewStyleGroup/
+      // brewStyleNum CAN collide between the two versions here - cider was fully
+      // renumbered for 2025 and reuses the same group/num space the old AABC2022
+      // cider styles used (e.g. group 20 num 01 is "New World Cider" under AABC2022
+      // but "Common Cider" under AABC2025) - so this must disambiguate by
+      // brewStyleType, same as style_set_cascade_where()'s own AABC2025 condition,
+      // not just OR the two version strings together.
+      list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+      $db_conn->where("(".$cascade_where.") AND brewStyleGroup = ? AND brewStyleNum = ?", array_merge($cascade_params, array($row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory'])));
+    }
+    else {
+      // A custom style is tagged with the literal active style set at creation time
+      // (process_styles.inc.php), never with the cider-only BJCP2025 exception applied
+      // above - so a custom (non-cider) style added while BJCP2025 was active never
+      // matches $chosen_style_set here. Admit brewStyleOwn='custom' as a fallback, same
+      // as the already-correct lookup in process_brewing.inc.php.
+      $db_conn->where("(brewStyleVersion = ? OR brewStyleOwn = ?) AND brewStyleGroup = ? AND brewStyleNum = ?", array($chosen_style_set, "custom", $row_entry_info['brewCategorySort'], $row_entry_info['brewSubCategory']));
+    }
     $style_query_pending = true;
   }
 
@@ -222,10 +253,35 @@ if ($action == "edit") {
 
   if ($totalRows_eval > 0) {
 
+    // The row's own stored evalScoresheet is authoritative for which form
+    // template to render - never the session's current default or an
+    // incoming sort param (both already applied above), which may differ
+    // from whatever was in effect (or chosen in TESTING mode) when this
+    // evaluation was originally submitted.
+    $judging_scoresheet = $row_eval['evalScoresheet'];
+    if ($judging_scoresheet == 1) {
+      $output_form = "full_output.eval.php";
+      $scoresheet_form = "full_scoresheet.eval.php";
+      $process_type = "process-eval-full";
+      $scoresheet_version = $label_classic_version;
+    }
+    if ($judging_scoresheet == 2) {
+      $output_form = "checklist_output.eval.php";
+      $scoresheet_form = "checklist_scoresheet.eval.php";
+      $process_type = "process-eval-checklist";
+      $scoresheet_version = $label_checklist_version;
+    }
+    if (($judging_scoresheet == 3) || ($judging_scoresheet == 4)) {
+      $output_form = "structured_output.eval.php";
+      $scoresheet_form = "structured_scoresheet.eval.php";
+      $process_type = "process-eval-structured";
+      $scoresheet_version = $label_structured_version;
+    }
+
     $evals = eval_exits($row_eval['eid'],"default",$dbTable);
     $evals_json = json_encode($evals);
- 
-    $eval_score = $row_eval['evalAromaScore'] + $row_eval['evalAppearanceScore'] + $row_eval['evalFlavorScore'] + $row_eval['evalMouthfeelScore'] + $row_eval['evalOverallScore']; 
+
+    $eval_score = $row_eval['evalAromaScore'] + $row_eval['evalAppearanceScore'] + $row_eval['evalFlavorScore'] + $row_eval['evalMouthfeelScore'] + $row_eval['evalOverallScore'];
     $eid = $row_eval['eid'];
     $uid = $row_eval['uid'];
     $style = $row_eval['evalStyle'];
@@ -252,8 +308,8 @@ if ($style_query_pending) {
 
 if ($totalRows_entry_info > 0) {
   $judge_scores = eval_exits($row_entry_info['id'],"judge_scores",$dbTable);
-  if ($action == "add") $flight_count_info = flight_count_info($id,0);
-  if ($action == "edit") $flight_count_info = flight_count_info($eid,0);
+  if ($action == "add") $flight_count_info = flight_count_info($id,0,$judge_id);
+  if ($action == "edit") $flight_count_info = flight_count_info($eid,0,$row_eval['evalJudgeInfo']);
 
   if (!empty($judge_scores)) {
     $scored_previously = TRUE;
@@ -406,6 +462,39 @@ if ($entry_found) {
 
   $entry_info_html .= "</div>";
   $entry_info_html .= "</div>";
+
+  if (style_guidelines_lookup_supported($_SESSION['prefsStyleSet'])) {
+
+    $entry_info_html .= "<button id=\"guidelines-tab-btn\" type=\"button\" class=\"btn btn-default btn-sm\" data-toggle=\"modal\" data-target=\"#style-guidelines-modal\"><i class=\"fa fa-book\"></i> ".$label_style_guide."</button>";
+
+    $entry_info_html .= "<div class=\"modal fade\" id=\"style-guidelines-modal\" tabindex=\"-1\" role=\"dialog\">";
+    $entry_info_html .= "<div class=\"modal-dialog modal-lg\" role=\"document\">";
+    $entry_info_html .= "<div class=\"modal-content\">";
+    $entry_info_html .= "<div class=\"modal-header\">";
+    $entry_info_html .= "<button type=\"button\" class=\"close\" data-dismiss=\"modal\"><span aria-hidden=\"true\">&times;</span></button>";
+    $entry_info_html .= "<h4 class=\"modal-title\">".$label_style_guide."</h4>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "<div class=\"modal-body\">";
+    $entry_info_html .= "<select id=\"guidelines-style-select\" class=\"form-control mb-2\"></select>";
+    $entry_info_html .= "<button id=\"guidelines-reset-btn\" type=\"button\" class=\"btn btn-link btn-sm\" style=\"padding-left:0;\">".$label_reset_to_this_entry."</button>";
+    $entry_info_html .= "<div id=\"guidelines-loading\" class=\"text-center text-muted\"><i class=\"fa fa-spinner fa-spin\"></i></div>";
+    $entry_info_html .= "<div id=\"guidelines-content\" style=\"display:none;\"></div>";
+    $entry_info_html .= "<div id=\"guidelines-error\" class=\"alert alert-warning\" style=\"display:none;\">".$label_guidelines_not_available."</div>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "<div class=\"modal-footer\">";
+    $entry_info_html .= "<button type=\"button\" class=\"btn btn-danger\" data-dismiss=\"modal\">".$label_close."</button>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "</div>";
+    $entry_info_html .= "</div>";
+
+    $entry_info_html .= "<script>";
+    $entry_info_html .= "var guidelinesEntryStyleId = ".(int)$row_style['id'].";";
+    $entry_info_html .= "var guidelinesAjaxUrl = \"".htmlspecialchars($base_url, ENT_QUOTES, 'UTF-8')."ajax/style_guidelines.ajax.php\";";
+    $entry_info_html .= "var guidelinesLabelOfficialLink = \"".htmlspecialchars($label_view_official_guideline, ENT_QUOTES, 'UTF-8')."\";";
+    $entry_info_html .= "</script>";
+
+  }
 
   if (!empty($row_entry_info['brewInfo'])) {
     $entry_info_html .= "<div class=\"row bcoem-admin-element\">";
@@ -640,6 +729,10 @@ if ($entry_found) {
   // Elapsed time
   $sticky_score_tally .= "<p style=\"margin-top: 15px; margin-bottom: 0; padding-bottom: 10px;\"><span id=\"elapsed-time-p\"><i class=\"fa fa-clock\"></i> <strong>".$label_elapsed_time.": <span id=\"elapsed-time\"></span></strong></span><br><small id=\"session-end-eval-p\">".$label_auto_log_out." <span id=\"session-end-eval\"></span></small>";
   $sticky_score_tally .= "</p>";
+  // Same condition as $eval_autosave_enabled further down in this file
+  // (computed too late to reuse here directly) - autosave also runs when
+  // editing a row that's still a draft, not just on a fresh add.
+  if (($action == "add") || (($action == "edit") && (!empty($row_eval['evalDraft'])))) $sticky_score_tally .= "<p style=\"margin-top: 15px; margin-bottom: 0; padding-bottom: 10px; display: none;\" id=\"eval-autosave-status-wrap\"><i class=\"fa fa-floppy-disk\"></i> <span id=\"eval-autosave-status\"></span></p>";
 
   // 15-minute courtesy warning.
   $sticky_score_tally .= "<p id=\"courtesy-alert-warning-15\">";
@@ -702,7 +795,7 @@ if ($eval_prevent_edit) $header_elements .= sprintf("<p>%s</p>",$header_text_104
     <div class="modal-content">
       <div class="modal-header">
         <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-        <h4 class="modal-title" id="unsaved-modal-label">Caution &ndash; Possible Data Loss</h4>
+        <h4 class="modal-title" id="unsaved-modal-label">Leave Without Submitting?</h4>
       </div>
       <div class="modal-body">
         <?php echo sprintf("<p>%s</p><p>%s</p><p>%s</p>",$evaluation_info_073,$evaluation_info_074,$evaluation_info_075); ?>
@@ -934,12 +1027,47 @@ $(document).ready(function() {
 </style>
 
 <?php
-$evalPos = FALSE; 
+$evalPos = FALSE;
 if ((isset($row_eval['evalPosition'])) && (!empty($row_eval['evalPosition']))) {
   $evalPosition = explode(",", $row_eval['evalPosition']);
   $evalPos = TRUE;
-} 
-echo $header_elements; 
+}
+
+// Autosave's draft-restore-on-load only applies to a fresh ("add")
+// scoresheet - editing an already-submitted row renders straight from
+// $row_eval server-side, so there's nothing to restore via JS. Autosave's
+// SAVING side, further below, is a separate question - see
+// $eval_autosave_enabled.
+$eval_draft = null;
+$eval_draft_id = 0;
+$has_eval_draft = FALSE;
+if ($action == "add") {
+  $db_conn->where('eid', $eid);
+  $db_conn->where('evalJudgeInfo', $judge_id);
+  $db_conn->where('evalDraft', '1');
+  $db_conn->orderBy('id', 'DESC');
+  $row_eval_draft = $db_conn->getOne($prefix."evaluation");
+  if (!empty($row_eval_draft)) {
+    $eval_draft = $row_eval_draft;
+    $eval_draft_id = $row_eval_draft['id'];
+    $has_eval_draft = TRUE;
+  }
+}
+// Editing a row that's STILL a draft (e.g. an admin completing a judge's
+// in-progress draft via the Edit icon on Entry Evaluations) - point
+// autosave's target id at this same row so it keeps updating it in place
+// instead of inserting a new draft row alongside it.
+elseif (($action == "edit") && (!empty($row_eval['evalDraft']))) {
+  $eval_draft_id = $row_eval['id'];
+}
+
+// Autosave is also safe (and desirable) when editing a row that's still a
+// draft - it stays evalDraft=1 the whole time either way, so none of the
+// "already real/counted, visible to others" concerns that keep autosave off
+// for a genuine edit of a submitted evaluation actually apply here.
+$eval_autosave_enabled = (($action == "add") || (($action == "edit") && (!empty($row_eval['evalDraft']))));
+
+echo $header_elements;
 if (!empty($scoresheet_version)) echo "<h2>".$scoresheet_version."</h2>";
 echo $eval_nav_buttons;
 echo $entry_info_html;
@@ -963,6 +1091,10 @@ if ($entry_found) {
 <input type="hidden" name="evalStyle" value="<?php echo $row_style['id']; ?>">
 <!-- Source of eval form (judge user=1 or admin=0) -->
 <input type="hidden" name="evalSource" value="<?php echo $eval_source; ?>">
+<!-- Server-side draft autosave target row (0 = no draft saved yet) -->
+<input type="hidden" name="evalAutosaveId" id="evalAutosaveId" value="<?php echo isset($eval_draft_id) ? $eval_draft_id : 0; ?>">
+<!-- Scoring duration capture - Judging Analytics, fresh "add" submissions only. Cumulative tracking is wired up further below, once eval_draft_data is known. -->
+<input type="hidden" name="evalDurationSec" id="evalDurationSec" value="">
 <div class="form-group">
   <label for="evalPosition_0"><?php echo $label_ordinal_position; ?></label>
   <div>
@@ -1186,6 +1318,7 @@ if ($entry_found) {
 <?php } ?>
 
 <script src="<?php echo $js_url; ?>save_my_form.min.js"></script>
+<script src="<?php echo $js_url; ?>eval_autosave.min.js"></script>
 
 <script type="text/javascript">
 var style_type = <?php echo $row_style['brewStyleType']; ?>;
@@ -1195,21 +1328,109 @@ $(function() {
   $('#scoresheet-form').saveMyForm();
 });
 
+<?php if (($action == "add") && ($has_eval_draft)) { ?>
+var eval_draft_data = <?php echo json_encode($eval_draft); ?>;
+<?php } else { ?>
+var eval_draft_data = null;
+<?php } ?>
+
+<?php if ($action == "add") { ?>
+(function() {
+    // Cumulative scoring duration (Judging Analytics) - a judge who drafts,
+    // closes the tab, and resumes later should not have their timer reset
+    // to zero on each reopen. eval_draft_data.evalDurationSec (when a draft
+    // already exists) is the running total accumulated through every prior
+    // visit; this visit's own elapsed time is added on top of it.
+    var evalDurationBaselineSec = (eval_draft_data && eval_draft_data.evalDurationSec) ? (parseInt(eval_draft_data.evalDurationSec, 10) || 0) : 0;
+    var evalPageLoadTs = Math.floor(Date.now() / 1000);
+    var evalDurationField = document.getElementById("evalDurationSec");
+
+    function evalCurrentDurationSec() {
+        return evalDurationBaselineSec + Math.max(0, Math.floor(Date.now() / 1000) - evalPageLoadTs);
+    }
+
+    if (evalDurationField) {
+        // Keeps the hidden field "live" so autosave's existing
+        // form.serialize()/FormData payload (debounced save, 30s safety
+        // net, and the beacon-on-close save) always carries a fresh
+        // cumulative total through to the evalDraft row - no changes
+        // needed to eval_autosave.min.js itself.
+        window.setInterval(function() { evalDurationField.value = evalCurrentDurationSec(); }, 5000);
+        var evalDurationForm = document.getElementById("scoresheet-form");
+        if (evalDurationForm) evalDurationForm.addEventListener("submit", function() { evalDurationField.value = evalCurrentDurationSec(); });
+    }
+})();
+<?php } ?>
+
+if (<?php echo $eval_autosave_enabled ? "true" : "false"; ?>) {
+
+  var eval_autosave_config = {
+    endpoint: "<?php echo $base_url; ?>ajax/save.ajax.php?action=evaluation&go=evalDraft",
+    statusSaving: "<?php echo $label_draft_saving ?? 'Saving draft...'; ?>",
+    statusSaved: "<?php echo $label_draft_saved ?? 'Draft saved at'; ?>",
+    statusError: "<?php echo $label_draft_save_error ?? 'Draft could not be saved - will retry.'; ?>"
+  };
+
+  $(function() {
+
+    // Deferred to DOM ready, and registered after the handlers bound above
+    // (jQuery fires ready callbacks in registration order) - so the restored
+    // values' .trigger("change") below actually reaches the status-icon
+    // handlers and bootstrap-slider widgets, instead of firing before
+    // they exist.
+    if (eval_draft_data) {
+      var local_meta = getEvalLocalDraftMeta("scoresheet-form", eval_draft_data.eid, eval_draft_data.evalJudgeInfo);
+      var local_newest = Math.max(local_meta.saved_at, local_meta.dirty_at);
+      if (parseInt(eval_draft_data.evalUpdatedDate, 10) >= local_newest) {
+        applyEvalDraftToForm(eval_draft_data);
+        try {
+          if ($.fn.saveMyForm && $.fn.saveMyForm.clearStorage) $.fn.saveMyForm.clearStorage("scoresheet-form");
+        } catch (e) {}
+      }
+    }
+
+    initEvalAutosave(eval_autosave_config);
+
+  });
+
+}
+
 if (edit) {
   localStorage.clear();
-  $('#score-icon-aroma-status').attr('class', 'fa fa-check-circle text-success');
-  $("#score-aroma-status").html("<?php if (isset($row_eval['evalAromaScore'])) echo $row_eval['evalAromaScore']; ?>");
-  $('#score-icon-appearance-status').attr('class', 'fa fa-check-circle text-success');
-  $("#score-appearance-status").html("<?php if (isset($row_eval['evalAppearanceScore'])) echo $row_eval['evalAppearanceScore']; ?>");
-  $('#score-icon-flavor-status').attr('class', 'fa fa-check-circle text-success');
-  $("#score-flavor-status").html("<?php if (isset($row_eval['evalFlavorScore'])) echo $row_eval['evalFlavorScore']; ?>");
-  $('#score-icon-mouthfeel-status').attr('class', 'fa fa-check-circle text-success');
-  $("#score-mouthfeel-status").html("<?php if (isset($row_eval['evalMouthfeelScore'])) echo $row_eval['evalMouthfeelScore']; ?>");
-  $('#score-icon-overall-status').attr('class', 'fa fa-check-circle text-success');
-  $("#score-overall-status").html("<?php if (isset($row_eval['evalOverallScore'])) echo $row_eval['evalOverallScore']; ?>");
-  $('#score-icon-consensus-status').attr('class', 'fa fa-check-circle text-success');
-  $("#score-consensus-status").html("<?php if (isset($row_eval['evalFinalScore'])) echo $row_eval['evalFinalScore']; ?>");
+  <?php
+  // Reflect each field's actual value, not a blanket "done" - a resumed draft
+  // (continued via this same edit path) can legitimately still have blank fields.
+  $status_fields = array(
+    "aroma" => "evalAromaScore",
+    "appearance" => "evalAppearanceScore",
+    "flavor" => "evalFlavorScore",
+    "mouthfeel" => "evalMouthfeelScore",
+    "overall" => "evalOverallScore",
+    "consensus" => "evalFinalScore"
+  );
+  foreach ($status_fields as $status_id => $eval_field) {
+    if (!empty($row_eval[$eval_field])) {
+      echo "  $('#score-icon-".$status_id."-status').attr('class', 'fa fa-check-circle text-success');\n";
+      echo "  $(\"#score-".$status_id."-status\").html(\"".h($row_eval[$eval_field])."\");\n";
+    }
+    else {
+      echo "  $('#score-icon-".$status_id."-status').attr('class', 'fa fa-times-circle text-danger');\n";
+      echo "  $(\"#score-".$status_id."-status\").html(\"\");\n";
+    }
+  }
+  ?>
 }
+
+// Keep the Status box's Auto Log Out readout in sync with the one in the
+// account dropdown (#session-end) instead of maintaining a second, separate
+// countdown - this element is otherwise never updated.
+(function() {
+  var $sessionEndEval = $("#session-end-eval");
+  if ($sessionEndEval.length === 0) return;
+  setInterval(function() {
+    $sessionEndEval.text($("#session-end").text());
+  }, 1000);
+})();
 
 </script>
 
@@ -1223,8 +1444,7 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
 
 <?php if (($judging_scoresheet == 3) || ($judging_scoresheet == 4)) { ?>
 <script type="text/javascript">
-    if (edit) var min_words_overall_ok = true;
-    else var min_words_overall_ok = false;
+    var min_words_overall_ok = false;
     function min_words_ok() {
         $('#submitForm').attr('disabled','disabled');
         if (min_words_overall_ok) {
@@ -1239,23 +1459,33 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
     $(document).ready(function() {
 
         $('#min-words-message').hide();
-        $('#evalOverallComments').on('keyup keydown click onmouseout oninput', function() {
 
-            var currentWordCount = $('#evalOverallComments').val().match(/\S+/g).length;
+        // Named so it can both run once immediately below (reading whatever
+        // text is already in the field - server-rendered on edit, or
+        // restored from a draft on add) and be bound as the live handler -
+        // relying only on the "edit" flag here left a continued draft whose
+        // comments already met the minimum stuck showing the "not reached"
+        // message until the judge typed into the field themselves.
+        function checkMinWordsOverall() {
+
+            var currentWordCount = ($('#evalOverallComments').val().match(/\S+/g) || []).length;
             if (currentWordCount >= min_words) {
                 min_words_overall_ok = true;
-                $('#evalOverallComments-words').html(min_wordcount_reached + currentWordCount);      
-            } 
+                $('#evalOverallComments-words').html(min_wordcount_reached + currentWordCount);
+            }
 
             else {
                min_words_overall_ok = false;
                $('#evalOverallComments-words').html('<strong> ' + min_wordcount_not + min_words + '</strong>');
                if (currentWordCount > 1) $('#evalOverallComments-words').html('<strong>' + min_wordcount_not + min_words + '</strong>. <strong class="text-danger">' + word_count_so_far + currentWordCount + '</strong>');
-            }  
+            }
 
             min_words_ok();
 
-        });
+        }
+
+        $('#evalOverallComments').on('keyup keydown click onmouseout oninput', checkMinWordsOverall);
+        checkMinWordsOverall();
 
     });
 </script>
@@ -1283,20 +1513,17 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
 ?>
 <script type="text/javascript">
 
-    if (edit) {
-      var min_words_aroma_ok = true;
-      var min_words_appearance_ok = true;
-      var min_words_flavor_ok = true;
-      var min_words_mouthfeel_ok = true;  
-      var min_words_overall_ok = true;
-    } else {
-      var min_words_aroma_ok = false;
-      var min_words_appearance_ok = false;
-      var min_words_flavor_ok = false;
-      if ((style_type == 2) || (style_type == 3)) var min_words_mouthfeel_ok = true;
-      else var min_words_mouthfeel_ok = false;
-      var min_words_overall_ok = false;
-    }
+    var min_words_aroma_ok = false;
+    var min_words_appearance_ok = false;
+    var min_words_flavor_ok = false;
+    // Cider/mead have no gated Mouthfeel comment field at all (see
+    // $comment_fields above), so there's nothing to check it against -
+    // pre-satisfied regardless of edit/add. Every style type otherwise
+    // starts false here and gets its real value from the immediate check
+    // below, run once for whichever fields actually exist in the loop.
+    if ((style_type == 2) || (style_type == 3)) var min_words_mouthfeel_ok = true;
+    else var min_words_mouthfeel_ok = false;
+    var min_words_overall_ok = false;
 
     function min_words_ok() {
         $('#submitForm').attr('disabled','disabled');
@@ -1319,14 +1546,20 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
             $key_ok = "min_words_".$key."_ok";
         ?>
 
-        $('<?php echo $value; ?>').on('keyup keydown click onmouseout oninput', function() { //evalFinalScore
+        // Named so it can both run once immediately below (reading whatever
+        // text is already in the field - server-rendered on edit, or
+        // restored from a draft on add) and be bound as the live handler -
+        // relying only on the "edit" flag here left a continued draft whose
+        // comments already met the minimum stuck showing the "not reached"
+        // message until the judge typed into the field themselves.
+        function checkMinWords_<?php echo $key; ?>() { //evalFinalScore
 
-            var currentWordCount_<?php echo $key; ?> = $('<?php echo $value; ?>').val().match(/\S+/g).length;
+            var currentWordCount_<?php echo $key; ?> = ($('<?php echo $value; ?>').val().match(/\S+/g) || []).length;
 
             if (currentWordCount_<?php echo $key; ?> >= min_words) {
                 <?php echo $key_ok; ?> = true;
-                $('<?php echo $value_words; ?>').html(min_wordcount_reached + currentWordCount_<?php echo $key; ?>);      
-            } 
+                $('<?php echo $value_words; ?>').html(min_wordcount_reached + currentWordCount_<?php echo $key; ?>);
+            }
 
             else {
                <?php echo $key_ok; ?> = false;
@@ -1334,10 +1567,13 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
                if (currentWordCount_<?php echo $key; ?> > 1) $('<?php echo $value_words; ?>').html('<strong>' + min_wordcount_not +  min_words + '</strong>. <strong class="text-danger">' + word_count_so_far + currentWordCount_<?php echo $key; ?> + '</strong>.');
             }
 
-            min_words_ok();        
+            min_words_ok();
 
-        });
-            
+        }
+
+        $('<?php echo $value; ?>').on('keyup keydown click onmouseout oninput', checkMinWords_<?php echo $key; ?>);
+        checkMinWords_<?php echo $key; ?>();
+
         <?php } // end foreach ?>
 
     });
@@ -1363,3 +1599,131 @@ var word_count_so_far = '<?php echo $evaluation_info_092; ?>';
     </div>
   </div>
 </div>
+<?php if (style_guidelines_lookup_supported($_SESSION['prefsStyleSet'])) { ?>
+<script>
+  if (typeof guidelinesAjaxUrl !== 'undefined') {
+
+    var guidelinesIndexLoaded = false;
+    var guidelinesTomSelect = null;
+
+    function guidelinesEscapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // official_link is DB-sourced (brewStyleLink) for most rows - restrict to http(s)
+    // before ever rendering it as an href, on top of escaping it like any other
+    // attribute value. Blocks a javascript: URI even if the column's own value were
+    // ever corrupted, which quote-escaping alone wouldn't catch.
+    function guidelinesIsSafeUrl(url) {
+      return /^https?:\/\//i.test(url);
+    }
+
+    function guidelinesRenderStyle(data) {
+      var html = '';
+      var titlePrefix = (!data.no_numbering && data.code) ? guidelinesEscapeHtml(data.code) + ' - ' : '';
+      html += '<h4>' + titlePrefix + guidelinesEscapeHtml(data.name) + '</h4>';
+      if (data.category) html += '<p class="text-muted">' + guidelinesEscapeHtml(data.category) + '</p>';
+
+      $.each(data.sections, function(i, section) {
+        html += '<h5>' + guidelinesEscapeHtml(section.label) + '</h5>';
+        html += '<p>' + section.text + '</p>';
+      });
+
+      var vs = data.vital_stats;
+      if (vs) {
+        html += '<table class="table table-bordered table-condensed">';
+        html += '<tr><th>OG</th><th>FG</th><th>ABV</th><th>IBU</th><th>Color</th></tr>';
+        html += '<tr><td>' + vs.og + '</td><td>' + vs.fg + '</td><td>' + vs.abv + '</td><td>' + vs.ibu + '</td><td>' + (vs.color_html || vs.color) + '</td></tr>';
+        html += '</table>';
+      }
+
+      if (data.official_link && guidelinesIsSafeUrl(data.official_link)) {
+        html += '<p><a href="' + guidelinesEscapeHtml(data.official_link) + '" target="_blank" rel="noopener">' + guidelinesEscapeHtml(guidelinesLabelOfficialLink) + ' <i class="fa fa-external-link"></i></a></p>';
+      }
+
+      $('#guidelines-content').html(html).show();
+      $('#guidelines-error').hide();
+      $('#guidelines-loading').hide();
+    }
+
+    function guidelinesLoadStyle(id) {
+      $('#guidelines-loading').show();
+      $('#guidelines-content').hide();
+      $('#guidelines-error').hide();
+      $.ajax({
+        url: guidelinesAjaxUrl,
+        data: { action: 'style', id: id },
+        dataType: 'json'
+      }).done(function(resp) {
+        if (resp.status == 1) guidelinesRenderStyle(resp.data);
+        else {
+          $('#guidelines-loading').hide();
+          $('#guidelines-error').show();
+        }
+      }).fail(function() {
+        $('#guidelines-loading').hide();
+        $('#guidelines-error').show();
+      });
+    }
+
+    function guidelinesSetSelectValue(id) {
+      if (guidelinesTomSelect) guidelinesTomSelect.setValue(id, true);
+      else $('#guidelines-style-select').val(id);
+    }
+
+    function guidelinesInitSelect() {
+      $.ajax({
+        url: guidelinesAjaxUrl,
+        data: { action: 'index' },
+        dataType: 'json'
+      }).done(function(resp) {
+        if (resp.status != 1) return;
+
+        var byCategory = {};
+        $.each(resp.data, function(i, item) {
+          if (!byCategory[item.category]) byCategory[item.category] = [];
+          byCategory[item.category].push(item);
+        });
+
+        var $select = $('#guidelines-style-select');
+        $.each(byCategory, function(category, items) {
+          var $group = $('<optgroup>').attr('label', category);
+          $.each(items, function(i, item) {
+            $group.append($('<option>').val(item.id).text((item.code ? item.code + ' - ' : '') + item.name));
+          });
+          $select.append($group);
+        });
+
+        // This page can be reached either via the judge's own direct
+        // "evaluation" section (Tom Select loaded) or via an admin filling
+        // in a scoresheet on a judge's behalf under the "admin" section
+        // (Tom Select NOT loaded there) - upgrade only if present, degrade
+        // gracefully to the plain <select> built above otherwise.
+        if (typeof TomSelect !== 'undefined') {
+          guidelinesTomSelect = new TomSelect('#guidelines-style-select', { maxOptions: null });
+        }
+
+        guidelinesSetSelectValue(guidelinesEntryStyleId);
+        guidelinesIndexLoaded = true;
+      });
+    }
+
+    $('#style-guidelines-modal').on('show.bs.modal', function() {
+      if (!guidelinesIndexLoaded) guidelinesInitSelect();
+      guidelinesLoadStyle(guidelinesEntryStyleId);
+    });
+
+    $(document).on('change', '#guidelines-style-select', function() {
+      var val = $(this).val();
+      if (val) guidelinesLoadStyle(val);
+    });
+
+    $(document).on('click', '#guidelines-reset-btn', function() {
+      guidelinesSetSelectValue(guidelinesEntryStyleId);
+      guidelinesLoadStyle(guidelinesEntryStyleId);
+    });
+
+  }
+</script>
+<?php } ?>

@@ -60,41 +60,66 @@ function normalize_email_username($value) {
 }
 
 /**
- * Checks whether any field affected by the historical purify()-then-sterilize() double/triple
- * HTML-entity-encoding bug (see cleanup_double_encoding.php) still holds un-cleaned data. The
- * fingerprint substrings below (e.g. "&amp;amp;") only ever result from that bug - a single,
- * correct encoding pass never produces them - so a match means the manual cleanup tool is needed.
- *
- * This only checks the live/current tables, not archived competitions - cleanup_double_encoding.php
- * checks archives too, but doing the same here would mean looping every archived competition's
- * tables on every top-admin session (this function's caller), which doesn't scale the way a
- * once-per-session dashboard check needs to for installs with many years of archives. A positive
- * hit here is a reliable signal to go run the full cleanup tool, which also covers archives - the
- * absence of a hit here doesn't guarantee archives are clean, only that the live tables are.
+ * The fingerprint substrings that only ever result from the historical purify()-then-sterilize()
+ * double/triple HTML-entity-encoding bug (e.g. "&amp;amp;") - a single, correct encoding pass
+ * never produces them. Shared by has_double_encoded_data() (detection) and
+ * fix_double_encoded_data() (remediation, admin/double_encoding.admin.php +
+ * ajax/double_encoding.ajax.php) so the two can never drift apart on what counts as "affected".
  */
-function has_double_encoded_data($db_conn) {
-	global $brewer_db_table, $brewing_db_table, $judging_tables_db_table, $style_types_db_table, $preferences_db_table, $special_best_info_db_table, $special_best_data_db_table, $mods_db_table, $sponsors_db_table, $prefix;
+function double_encoding_fingerprints() {
+	return array('&amp;amp;' => '&amp;', '&amp;quot;' => '&quot;', '&amp;#039;' => '&#039;', '&amp;apos;' => '&apos;', '&amp;lt;' => '&lt;', '&amp;gt;' => '&gt;');
+}
 
-	$fingerprints = array('%&amp;amp;%', '%&amp;quot;%', '%&amp;#039;%', '%&amp;apos;%', '%&amp;lt;%', '%&amp;gt;%');
+/**
+ * The table => affected-columns map the double-encoding bug touched, scoped to either the live
+ * tables ($suffix omitted) or one archived competition's own suffixed tables ($suffix =
+ * {prefix}archive.archiveSuffix). Every table is guarded with table_exists() rather than assumed
+ * present - evaluation is only ever created once the scoresheet feature is used (true for live
+ * installs too, not just old archives), and not every table below is necessarily carried into
+ * every archive from every BCOEM version (e.g. preferences isn't archived at all) - skipping a
+ * table that doesn't exist for a given target is the correct, safe behavior either way.
+ */
+function get_double_encoding_tables_columns($prefix, $suffix = null) {
+	$s = empty($suffix) ? "" : "_".$suffix;
 
-	$tables_columns = array(
-		$brewer_db_table => array('brewerJudgeID', 'brewerBreweryName', 'brewerJudgeNotes', 'brewerFirstName', 'brewerLastName', 'brewerAddress', 'brewerCity', 'brewerState', 'brewerBreweryInfo'),
-		$brewing_db_table => array('brewName', 'brewComments', 'brewCoBrewer', 'brewPossAllergens', 'brewAdminNotes', 'brewStaffNotes', 'brewBoxNum', 'brewPouring', 'brewInfo', 'brewInfoOptional'),
-		$judging_tables_db_table => array('tableName'),
-		$style_types_db_table => array('styleTypeName'),
-		$preferences_db_table => array('prefsBestBrewerTitle', 'prefsBestClubTitle'),
-		$special_best_info_db_table => array('sbi_name', 'sbi_description'),
-		$special_best_data_db_table => array('sbd_comments'),
-		$mods_db_table => array('mod_name', 'mod_description'),
-		$sponsors_db_table => array('sponsorName', 'sponsorText'),
+	$candidates = array(
+		$prefix."brewer".$s => array('brewerJudgeID', 'brewerBreweryName', 'brewerJudgeNotes', 'brewerFirstName', 'brewerLastName', 'brewerAddress', 'brewerCity', 'brewerState', 'brewerBreweryInfo'),
+		$prefix."brewing".$s => array('brewName', 'brewComments', 'brewCoBrewer', 'brewPossAllergens', 'brewAdminNotes', 'brewStaffNotes', 'brewBoxNum', 'brewPouring', 'brewInfo', 'brewInfoOptional'),
+		$prefix."judging_tables".$s => array('tableName'),
+		$prefix."style_types".$s => array('styleTypeName'),
+		$prefix."preferences".$s => array('prefsBestBrewerTitle', 'prefsBestClubTitle'),
+		$prefix."special_best_info".$s => array('sbi_name', 'sbi_description'),
+		$prefix."special_best_data".$s => array('sbd_comments'),
+		$prefix."mods".$s => array('mod_name', 'mod_description'),
+		$prefix."sponsors".$s => array('sponsorName', 'sponsorText'),
+		$prefix."evaluation".$s => array('evalSpecialIngredients', 'evalOtherNotes', 'evalAromaComments', 'evalAppearanceComments', 'evalFlavorComments', 'evalMouthfeelComments', 'evalOverallComments', 'evalBottleNotes'),
 	);
 
-	// evaluation is conditionally created (only once the scoresheet evaluation feature has
-	// been used), so it's added separately rather than assumed present like the tables above.
-	$evaluation_table = $prefix."evaluation";
-	if (table_exists($evaluation_table)) {
-		$tables_columns[$evaluation_table] = array('evalSpecialIngredients', 'evalOtherNotes', 'evalAromaComments', 'evalAppearanceComments', 'evalFlavorComments', 'evalMouthfeelComments', 'evalOverallComments', 'evalBottleNotes');
+	$tables_columns = array();
+	foreach ($candidates as $table => $columns) {
+		if (table_exists($table)) $tables_columns[$table] = $columns;
 	}
+	return $tables_columns;
+}
+
+/**
+ * Checks whether any field affected by the historical double/triple HTML-entity-encoding bug
+ * (see admin/double_encoding.admin.php) still holds un-cleaned data.
+ *
+ * This only checks the live/current tables, not archived competitions - checking archives too
+ * would mean looping every archived competition's tables on every top-admin session (this
+ * function's caller), which doesn't scale the way a once-per-session dashboard check needs to
+ * for installs with many years of archives. A positive hit here is a reliable signal to go run
+ * the full cleanup tool, which also covers archives - the absence of a hit here doesn't
+ * guarantee archives are clean, only that the live tables are.
+ */
+function has_double_encoded_data($db_conn) {
+	global $prefix;
+
+	$fingerprints = array_keys(double_encoding_fingerprints());
+	foreach ($fingerprints as &$fp) $fp = '%'.$fp.'%';
+
+	$tables_columns = get_double_encoding_tables_columns($prefix);
 
 	foreach ($tables_columns as $table => $columns) {
 		$first = true;
@@ -112,6 +137,100 @@ function has_double_encoded_data($db_conn) {
 	}
 
 	return false;
+}
+
+/**
+ * Counts affected rows per column for one table - the "scan"/preview half of the cleanup tool.
+ * Returns array(column => count), omitting columns with zero matches.
+ */
+function scan_double_encoded_table($db_conn, $table, $columns) {
+
+	$fingerprints = array_keys(double_encoding_fingerprints());
+	foreach ($fingerprints as &$fp) $fp = '%'.$fp.'%';
+
+	$results = array();
+	foreach ($columns as $column) {
+		$first = true;
+		foreach ($fingerprints as $fingerprint) {
+			if ($first) { $db_conn->where($column, $fingerprint, 'LIKE'); $first = false; }
+			else $db_conn->orWhere($column, $fingerprint, 'LIKE');
+		}
+		$count = (int)$db_conn->getValue($table, "COUNT(*)");
+		if ($count > 0) $results[$column] = $count;
+	}
+	return $results;
+
+}
+
+/**
+ * Fixes one table's affected columns in place - the "fix" half of the cleanup tool. Reduces each
+ * fingerprinted column to its correct single-encoded form by looping the fingerprint replacements
+ * until the value stops changing (handles double, triple, or deeper accidental encoding uniformly,
+ * rather than assuming a fixed depth), then writes back only the rows that actually changed.
+ * Row-by-row in PHP rather than nested SQL REPLACE() calls - this runs rarely, at admin discretion,
+ * so clarity/correctness matter more than it being a single fast query, and looping until stable
+ * is straightforward to verify is actually correct, unlike guessing a nesting depth in SQL.
+ *
+ * Returns the number of rows updated.
+ */
+function fix_double_encoded_table($db_conn, $table, $columns) {
+
+	$fingerprint_map = double_encoding_fingerprints();
+	$like_fingerprints = array_keys($fingerprint_map);
+	foreach ($like_fingerprints as &$fp) $fp = '%'.$fp.'%';
+
+	$first = true;
+	foreach ($columns as $column) {
+		foreach ($like_fingerprints as $fingerprint) {
+			if ($first) { $db_conn->where($column, $fingerprint, 'LIKE'); $first = false; }
+			else $db_conn->orWhere($column, $fingerprint, 'LIKE');
+		}
+	}
+
+	$select_columns = array_merge(array('id'), $columns);
+	$rows = $db_conn->get($table, null, implode(',', $select_columns));
+
+	$updated = 0;
+	if ($rows) {
+		foreach ($rows as $row) {
+
+			$data = array();
+			foreach ($columns as $column) {
+
+				if (!isset($row[$column]) || $row[$column] === '') continue;
+
+				$value = $row[$column];
+				$changed = false;
+
+				do {
+					$before = $value;
+					foreach ($fingerprint_map as $encoded_twice => $encoded_once) {
+						// Case-insensitive to match the scan's own SQL LIKE (case-insensitive
+						// under this app's collation) - real imported data has turned up
+						// uppercase entities (e.g. "&AMP;AMP;"), which str_replace() alone
+						// would silently miss while the scan still (correctly) flagged it.
+						// str_ireplace() also normalizes the result to $encoded_once's own
+						// lowercase casing, which is the correct single-encoded form either way.
+						$value = str_ireplace($encoded_twice, $encoded_once, $value);
+					}
+					if ($value !== $before) $changed = true;
+				} while ($value !== $before);
+
+				if ($changed) $data[$column] = $value;
+
+			}
+
+			if (!empty($data)) {
+				$db_conn->where('id', $row['id']);
+				$db_conn->update($table, $data);
+				$updated++;
+			}
+
+		}
+	}
+
+	return $updated;
+
 }
 
 /**
@@ -1290,13 +1409,32 @@ function total_fees_paid($entry_fee, $entry_fee_discount, $entry_discount, $entr
 			}
 		}
 
+		// Voucher-covered entries (brewPaid=1 set by apply_voucher_to_entry,
+		// not by any real payment - see lib/vouchers.lib.php) are still
+		// counted above by the brewPaid='1' query, same as a real PayPal
+		// payment. Admin-facing "Total Fees Paid" is meant to be actual
+		// revenue collected, so this count is subtracted out below before
+		// the paid count drives the fee math - not just subtracted from the
+		// final dollar total, since the discount tiers themselves are
+		// count-based (entry_discount_number etc.), not flat-rate.
+		$voucher_counts_by_user_2 = array();
+		if ((!empty($user_id_2)) && (table_exists($prefix."voucher_entry_payments"))) {
+			$db_conn->where('user_id', $user_id_2, 'in');
+			$db_conn->groupBy('user_id');
+			$rows_voucher_counts_2 = $db_conn->get($prefix."voucher_entry_payments", null, "user_id, COUNT(*) as count");
+			foreach ($rows_voucher_counts_2 as $row_vc_2) {
+				$voucher_counts_by_user_2[$row_vc_2['user_id']] = $row_vc_2['count'];
+			}
+		}
+
 		foreach ($user_id_2 as $id_2) {
 			// Pulled from the batched fetch above instead of 3 fresh queries per user.
 			// array_key_exists (not isset) - brewerDiscount is often NULL in the DB, and
 			// isset() treats a NULL value as "not set", which would wrongly drop users
 			// with no discount flag out of the fee calculation entirely.
 			$totalRows_entries = $entry_counts_by_user_2[$id_2] ?? 0;
-			$totalRows_paid = $paid_counts_by_user_2[$id_2] ?? 0;
+			$totalRows_paid = ($paid_counts_by_user_2[$id_2] ?? 0) - ($voucher_counts_by_user_2[$id_2] ?? 0);
+			if ($totalRows_paid < 0) $totalRows_paid = 0;
 			$totalRows_not_paid = ($totalRows_entries - $totalRows_paid);
 			$row_brewer = array_key_exists($id_2, $discount_by_user_2) ? array('brewerDiscount' => $discount_by_user_2[$id_2]) : null;
 
@@ -1504,13 +1642,32 @@ function total_fees_paid($entry_fee, $entry_fee_discount, $entry_discount, $entr
 			}
 		}
 
+		// Same admin-side "Total Fees Paid" correction as the unfiltered
+		// branch above - voucher_entry_payments has no brewCategorySort of
+		// its own, so this joins to brewing to apply the same style filter.
+		$voucher_counts_by_user_3 = array();
+		if ((!empty($user_id_3)) && (table_exists($prefix."voucher_entry_payments"))) {
+			$voucher_sql_3 = "SELECT vep.user_id AS user_id, COUNT(*) AS count
+                               FROM ".$prefix."voucher_entry_payments vep
+                               JOIN ".$prefix."brewing b ON b.id = vep.entry_id
+                               WHERE vep.user_id IN (".implode(',', array_fill(0, count($user_id_3), '?')).") AND b.brewCategorySort = ?
+                               GROUP BY vep.user_id";
+			$rows_voucher_counts_3 = $db_conn->rawQuery($voucher_sql_3, array_merge($user_id_3, array($filter)));
+			if ($rows_voucher_counts_3) {
+				foreach ($rows_voucher_counts_3 as $row_vc_3) {
+					$voucher_counts_by_user_3[$row_vc_3['user_id']] = $row_vc_3['count'];
+				}
+			}
+		}
+
 		foreach ($user_id_3 as $id_3) {
 			// Pulled from the batched fetch above instead of 3 fresh queries per user.
 			// array_key_exists (not isset) - brewerDiscount is often NULL in the DB, and
 			// isset() treats a NULL value as "not set", which would wrongly drop users
 			// with no discount flag out of the fee calculation entirely.
 			$totalRows_entries = $entry_counts_by_user_3[$id_3] ?? 0;
-			$totalRows_paid = $paid_counts_by_user_3[$id_3] ?? 0;
+			$totalRows_paid = ($paid_counts_by_user_3[$id_3] ?? 0) - ($voucher_counts_by_user_3[$id_3] ?? 0);
+			if ($totalRows_paid < 0) $totalRows_paid = 0;
 			$totalRows_not_paid = ($totalRows_entries - $totalRows_paid);
 			$row_brewer = array_key_exists($id_3, $discount_by_user_3) ? array('brewerDiscount' => $discount_by_user_3[$id_3]) : null;
 
@@ -1587,6 +1744,153 @@ function total_fees_paid($entry_fee, $entry_fee_discount, $entry_discount, $entr
 
 	} // end if (($bid == "default") && ($filter != "default"))
 	// ----------------------------------------------------------------------
+}
+
+/**
+ * One brewer's tiered/discount-adjusted paid-fee total, given how many of
+ * their entries are being counted as "paid" - factored out of
+ * total_fees_paid()'s own inline math (kept untouched there) so
+ * total_fees_paid_vouchers() below can run this exact calculation twice per
+ * brewer (once counting their voucher-covered entries, once without) and
+ * diff the two, instead of a flat credits-applied x entry_fee estimate that
+ * could disagree with what total_fees_paid() actually subtracted.
+ */
+function _bcoem_fee_tier_total($totalRows_entries, $totalRows_paid, $row_brewer, $entry_fee, $entry_fee_discount, $entry_discount, $entry_discount_number, $cap_no, $special_discount_number) {
+
+	if (($totalRows_entries > 0) && ($row_brewer)) {
+
+		if (($row_brewer['brewerDiscount'] == "Y") && ($special_discount_number != "")) {
+			if ($entry_discount == "Y") {
+				if ($totalRows_paid <= $entry_discount_number) $total_paid = $totalRows_paid * $special_discount_number;
+				if (($totalRows_paid > $entry_discount_number) && ($totalRows_paid < $totalRows_entries)) {
+					$total_paid_regular = $entry_discount_number * $special_discount_number;
+					if ($special_discount_number >= $entry_fee_discount) $discount_amount = $entry_fee_discount; else $discount_amount = $special_discount_number;
+					$total_paid_discount = (($totalRows_paid - $entry_discount_number) * $discount_amount);
+					$total_paid = $total_paid_regular + $total_paid_discount;
+				}
+				if (($totalRows_paid > $entry_discount_number) && ($totalRows_paid == $totalRows_entries)) {
+					$total_paid_regular = $entry_discount_number * $special_discount_number;
+					if ($special_discount_number >= $entry_fee_discount) $discount_amount = $entry_fee_discount; else $discount_amount = $special_discount_number;
+					$total_paid_discount = (($totalRows_entries - $entry_discount_number) * $discount_amount);
+					$total_paid = $total_paid_regular + $total_paid_discount;
+				}
+			}
+			else {
+				$total_paid = $totalRows_paid * $special_discount_number;
+			}
+		}
+
+		if (($row_brewer['brewerDiscount'] != "Y") || ((($row_brewer['brewerDiscount'] == "Y")) && ($special_discount_number == ""))) {
+			if ($entry_discount == "Y") {
+				if ($totalRows_paid <= $entry_discount_number) $total_paid = $totalRows_paid * $entry_fee;
+				if (($totalRows_paid > $entry_discount_number) && ($totalRows_paid < $totalRows_entries)) {
+					$total_paid_regular = $entry_discount_number * $entry_fee;
+					$total_paid_discount = (($totalRows_paid - $entry_discount_number) * $entry_fee_discount);
+					$total_paid = $total_paid_regular + $total_paid_discount;
+				}
+				if (($totalRows_paid > $entry_discount_number) && ($totalRows_paid == $totalRows_entries)) {
+					$total_paid_regular = $entry_discount_number * $entry_fee;
+					$total_paid_discount = (($totalRows_entries - $entry_discount_number) * $entry_fee_discount);
+					$total_paid = $total_paid_regular + $total_paid_discount;
+				}
+			}
+			else {
+				$total_paid = $totalRows_paid * $entry_fee;
+			}
+		}
+
+		if (($cap_no > 0) && ($cap_no != "")) {
+			if ($total_paid < $cap_no) $total_calc_paid = $total_paid;
+			if ($total_paid >= $cap_no) $total_calc_paid = $cap_no;
+		}
+		else $total_calc_paid = $total_paid;
+
+	}
+	else $total_calc_paid = 0;
+
+	return $total_calc_paid;
+
+}
+
+/**
+ * Admin dashboard-wide "Vouchers Redeemed" figure - how many credits have
+ * been spent on entries (voucher_entry_payments rows, not just codes
+ * redeemed into an account), and the dollar amount those entries would
+ * have cost at each brewer's own normal/discounted rate - i.e. exactly the
+ * amount total_fees_paid() subtracts out of "Total Fees Paid" for the same
+ * reason (see that function's own comment on this). Global/current-
+ * competition only, matching total_fees_paid()'s own bid=="default" &&
+ * filter=="default" case - this is a dashboard summary figure, not a
+ * per-brewer or per-style one.
+ *
+ * Returns array('count' => int, 'total' => float).
+ */
+function total_fees_paid_vouchers($entry_fee, $entry_fee_discount, $entry_discount, $entry_discount_number, $cap_no, $special_discount_number) {
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	if (!table_exists($prefix."voucher_entry_payments")) return array('count' => 0, 'total' => 0);
+
+	$row_count = $db_conn->getOne($prefix."voucher_entry_payments", "COUNT(*) as count");
+	$vouchers_applied_count = (int)$row_count['count'];
+	if ($vouchers_applied_count == 0) return array('count' => 0, 'total' => 0);
+
+	$rows_users = $db_conn->get($prefix."users", null, "id,user_name");
+	$user_id_v = array();
+	foreach ($rows_users as $row_users) { $user_id_v[] = $row_users['id']; }
+	sort($user_id_v);
+
+	$entry_counts_by_user_v = array();
+	$paid_counts_by_user_v = array();
+	$discount_by_user_v = array();
+	$voucher_counts_by_user_v = array();
+
+	if (!empty($user_id_v)) {
+
+		$db_conn->where('brewBrewerID', $user_id_v, 'in');
+		$db_conn->groupBy('brewBrewerID');
+		$rows_entry_counts_v = $db_conn->get($prefix."brewing", null, "brewBrewerID, COUNT(*) as count");
+		foreach ($rows_entry_counts_v as $row_ec_v) { $entry_counts_by_user_v[$row_ec_v['brewBrewerID']] = $row_ec_v['count']; }
+
+		$db_conn->where('brewBrewerID', $user_id_v, 'in');
+		$db_conn->where('brewPaid', '1');
+		$db_conn->groupBy('brewBrewerID');
+		$rows_paid_counts_v = $db_conn->get($prefix."brewing", null, "brewBrewerID, COUNT(*) as count");
+		foreach ($rows_paid_counts_v as $row_pc_v) { $paid_counts_by_user_v[$row_pc_v['brewBrewerID']] = $row_pc_v['count']; }
+
+		$db_conn->where('uid', $user_id_v, 'in');
+		$rows_discounts_v = $db_conn->get($prefix."brewer", null, "uid, brewerDiscount");
+		foreach ($rows_discounts_v as $row_d_v) { $discount_by_user_v[$row_d_v['uid']] = $row_d_v['brewerDiscount']; }
+
+		$db_conn->where('user_id', $user_id_v, 'in');
+		$db_conn->groupBy('user_id');
+		$rows_voucher_counts_v = $db_conn->get($prefix."voucher_entry_payments", null, "user_id, COUNT(*) as count");
+		foreach ($rows_voucher_counts_v as $row_vc_v) { $voucher_counts_by_user_v[$row_vc_v['user_id']] = $row_vc_v['count']; }
+
+	}
+
+	$total_array_vouchers = array();
+
+	foreach ($user_id_v as $id_v) {
+
+		$voucher_count = $voucher_counts_by_user_v[$id_v] ?? 0;
+		if ($voucher_count == 0) continue; // nothing to add for this brewer
+
+		$totalRows_entries = $entry_counts_by_user_v[$id_v] ?? 0;
+		$totalRows_paid_raw = $paid_counts_by_user_v[$id_v] ?? 0;
+		$totalRows_paid_real = $totalRows_paid_raw - $voucher_count;
+		if ($totalRows_paid_real < 0) $totalRows_paid_real = 0;
+		$row_brewer = array_key_exists($id_v, $discount_by_user_v) ? array('brewerDiscount' => $discount_by_user_v[$id_v]) : null;
+
+		$total_calc_raw = _bcoem_fee_tier_total($totalRows_entries, $totalRows_paid_raw, $row_brewer, $entry_fee, $entry_fee_discount, $entry_discount, $entry_discount_number, $cap_no, $special_discount_number);
+		$total_calc_real = _bcoem_fee_tier_total($totalRows_entries, $totalRows_paid_real, $row_brewer, $entry_fee, $entry_fee_discount, $entry_discount, $entry_discount_number, $cap_no, $special_discount_number);
+
+		$total_array_vouchers[] = ($total_calc_raw - $total_calc_real);
+
+	}
+
+	return array('count' => $vouchers_applied_count, 'total' => array_sum($total_array_vouchers));
+
 }
 
 function total_entries_brewer($bid) {
@@ -1680,8 +1984,49 @@ function style_set_no_numbering($style_set_name) {
 	return FALSE;
 }
 
+/**
+ * Builds the "cascade" WHERE condition that resolves a composite/"latest"
+ * style set (e.g. BJCP2026 = Beer 2021 + Mead 2026 + Cider 2025) to its
+ * underlying brewStyleVersion rows, blended with any admin-uploaded custom
+ * styles. Previously duplicated verbatim in includes/db/styles.db.php
+ * (twice) and inline at the top of style_convert() - factored here so
+ * every caller (including ajax/style_guidelines.ajax.php) stays in sync.
+ *
+ * Returns [whereSqlFragment, params] - the fragment is the condition
+ * ALONE (no leading "WHERE"), meant to be wrapped in its own parens by
+ * the caller, e.g. "SELECT * FROM styles WHERE (".$fragment.")".
+ */
+function style_set_cascade_where($style_set) {
+
+	if ($style_set == "BJCP2025") {
+		return array("(brewStyleVersion='BJCP2025' AND brewStyleType='2') OR (brewStyleVersion='BJCP2021' AND brewStyleType !='2') OR brewStyleOwn='custom'", array());
+	}
+	elseif ($style_set == "BJCP2026") {
+		return array("(brewStyleVersion='BJCP2026' AND brewStyleType='3') OR (brewStyleVersion='BJCP2025' AND brewStyleType='2') OR (brewStyleVersion='BJCP2021' AND brewStyleType NOT IN ('2','3')) OR brewStyleOwn='custom'", array());
+	}
+	elseif ($style_set == "AABC2025") {
+		return array("(brewStyleVersion='AABC2025' AND brewStyleType='2') OR (brewStyleVersion='AABC2022' AND brewStyleType !='2') OR brewStyleOwn='custom'", array());
+	}
+	else {
+		return array("brewStyleVersion=? OR brewStyleOwn='custom'", array($style_set));
+	}
+
+}
+
+/**
+ * Whether the Style Guidelines Lookup panel has real guideline data to
+ * show for this style set - deliberately restricted to the latest
+ * version per body (BJCP2026, BA2026, AABC2025, NWCiderCup), not every
+ * style set BCOEM supports. A competition on an older version (BJCP2021,
+ * BJCP2025, BA, AABC, AABC2022) or a custom-imported set simply doesn't
+ * get the panel, rather than risk showing wrong-vintage guideline text.
+ */
+function style_guidelines_lookup_supported($style_set) {
+	return in_array($style_set, array("BJCP2026", "BA2026", "AABC2025", "NWCiderCup"));
+}
+
 function style_convert($number,$type,$base_url="",$archive="") {
-	
+
 	require(CONFIG.'config.php');
 	require(LANG.'language.lang.php');
 	$db_conn = new MysqliDb($connection);
@@ -2152,6 +2497,468 @@ function style_convert($number,$type,$base_url="",$archive="") {
 		break;
 	}
 	return $style_convert;
+}
+
+/**
+ * Builds the full render payload for one style's official guideline text,
+ * for the Style Guidelines Lookup panel. Returns a clean associative array
+ * (not style_convert()'s packed pipe/caret string - that convention is
+ * kept only for its own existing caller, the My Account page, which calls
+ * through to this function per id instead of duplicating this logic).
+ *
+ * Two data shapes, depending on whether brewStyleGuidelineSections has
+ * been backfilled for this row:
+ * - Populated (BJCP2026's Beer/Mead/Cider rows, NWCiderCup's rows): the
+ *   full multi-section official text, rendered in the order each body's
+ *   own published guideline uses.
+ * - NULL (BA2026, and any AABC2025 row): falls back to the existing
+ *   brewStyleInfo/ComEx/Entry columns - BA2026's own published format is
+ *   one dense paragraph with no separate sections, so there's nothing
+ *   else to show; AABC2025 first tries resolving through the bracketed
+ *   BJCP cross-reference already present in its own brewStyle name (e.g.
+ *   "American Light Lager [BJCP 1A]") before falling back the same way.
+ *
+ * Returns null if $id doesn't exist.
+ */
+/**
+ * Resolves a style's "view official guideline" link. brewStyleLink alone
+ * (still NULL for most BJCP2021/2025 and all AABC2025/NWCiderCup rows)
+ * isn't the full picture - eval_scoresheet.pub.php/eval_scoresheet.eval.php
+ * already construct real bjcp.org links for BJCP styles even without that
+ * column populated, including hand-mapped exceptions for the "17A1"/"21Bx"/
+ * "27Ax"/"LSXx" organizational sub-splits that have no guideline SECTION
+ * data of their own (see backfill_guideline_sections.php's report) but do
+ * have a real BJCP page. Ported here as its own function rather than
+ * refactoring that existing, already-correct inline code, to keep this
+ * addition from risking any regression on either scoresheet page.
+ */
+function resolve_style_official_link($row_style, $style_set) {
+
+	if (!empty($row_style['brewStyleLink'])) return $row_style['brewStyleLink'];
+
+	$bjcp2021_exceptions = array(
+		"17A1" => "https://bjcp.org/beer-styles/17a-british-strong-ale-burton-ale/",
+		"21B1" => "https://bjcp.org/style/2021/21/21B/specialty-ipa-belgian-ipa/",
+		"21B2" => "https://bjcp.org/style/2021/21/21B/specialty-ipa-black-ipa/",
+		"21B3" => "https://bjcp.org/style/2021/21/21B/specialty-ipa-brown-ipa/",
+		"21B4" => "https://bjcp.org/style/2021/21/21B/specialty-ipa-red-ipa/",
+		"21B5" => "https://bjcp.org/style/2021/21/21B/specialty-ipa-rye-ipa/",
+		"21B6" => "https://bjcp.org/style/2021/21/21B/specialty-ipa-white-ipa/",
+		"27A1" => "https://bjcp.org/style/2021/27/27A/historical-beer-kellerbier/",
+		"27A2" => "https://bjcp.org/style/2021/27/27A/historical-beer-kentucky-common/",
+		"27A3" => "https://bjcp.org/style/2021/27/27A/historical-beer-lichtenhainer/",
+		"27A4" => "https://bjcp.org/style/2021/27/27A/historical-beer-london-brown-ale/",
+		"27A5" => "https://bjcp.org/style/2021/27/27A/historical-beer-piwo-grodziskie/",
+		"27A6" => "https://bjcp.org/style/2021/27/27A/historical-beer-pre-prohibition-lager/",
+		"27A7" => "https://bjcp.org/style/2021/27/27A/historical-beer-pre-prohibition-porter/",
+		"27A8" => "https://bjcp.org/style/2021/27/27A/historical-beer-roggenbier/",
+		"27A9" => "https://bjcp.org/style/2021/27/27A/historical-beer-sahti/",
+		"LSX1" => "https://bjcp.org/beer-styles/x1-dorada-pampeana/",
+		"LSX2" => "https://bjcp.org/beer-styles/x2-ipa-argenta/",
+		"LSX3" => "https://bjcp.org/beer-styles/x3-italian-grape-ale/",
+		"LSX4" => "https://bjcp.org/beer-styles/x4-catharina-sour/",
+		"LSX5" => "https://bjcp.org/beer-styles/x5-new-zealand-pilsner/"
+	);
+
+	$style_concat = ltrim($row_style['brewStyleGroup'], "0").strtoupper($row_style['brewStyleNum']);
+	$style_link = "";
+
+	if (($style_set == "BJCP2021") || ($style_set == "BJCP2025") || ($style_set == "BJCP2026")) {
+
+		$first_character = mb_substr($row_style['brewStyleGroup'], 0, 1);
+
+		if (array_key_exists($style_concat, $bjcp2021_exceptions)) $style_link = $bjcp2021_exceptions[$style_concat];
+		elseif (is_numeric(ltrim($row_style['brewStyleGroup'], "0"))) $style_link = "https://bjcp.org/style/2021/".ltrim($row_style['brewStyleGroup'], "0")."/".$style_concat."/";
+		elseif ((($style_set == "BJCP2025") || ($style_set == "BJCP2026")) && ($first_character == "C")) $style_link = "https://bjcp.org/style/2025/".ltrim($row_style['brewStyleGroup'], "0")."/".$style_concat."/";
+		else $style_link = "https://bjcp.org/style/2015/".ltrim($row_style['brewStyleGroup'], "0")."/".$style_concat."/";
+
+	}
+
+	if (!empty($style_link)) return $style_link;
+
+	if (($style_set == "BJCP2021") || ($style_set == "BJCP2025") || ($style_set == "BJCP2026")) return "https://www.bjcp.org/bjcp-style-guidelines";
+	if (($style_set == "AABC") || ($style_set == "AABC2022") || ($style_set == "AABC2025")) return "https://aabc.asn.au/docs/AABC2025StyleGuidelines.pdf";
+	if (style_set_no_numbering($style_set)) return "https://www.brewersassociation.org/edu/brewers-association-beer-style-guidelines/";
+
+	return null;
+
+}
+
+function get_style_guideline_info($id, $active_style_set = null) {
+
+	// Capture the parameter before the requires below - language.lang.php
+	// (pulled in transitively from url_variables.inc.php-style route
+	// defaults) sets $id = "default" as a side effect, and require()
+	// inside a function shares that function's local scope, so it would
+	// otherwise silently clobber the parameter itself.
+	$style_id = $id;
+
+	require(CONFIG.'config.php');
+	require(LANG.'language.lang.php');
+	$db_conn = new MysqliDb($connection);
+
+	$styles_db_table = $prefix."styles";
+
+	$db_conn->where('id', $style_id);
+	$row_style = $db_conn->getOne($styles_db_table);
+
+	if (!$row_style) return null;
+
+	$no_numbering = style_set_no_numbering($row_style['brewStyleVersion']);
+	// Same formatting the entry info box already uses (e.g. eval_scoresheet.pub.php's
+	// own $style_num) - group/num glued together with no separator read as "1407"
+	// instead of "14.07" for a style set like AABC2025 that defines one.
+	$code = $no_numbering ? "" : style_number_const($row_style['brewStyleGroup'], $row_style['brewStyleNum'], isset($_SESSION['style_set_display_separator']) ? $_SESSION['style_set_display_separator'] : "", 0);
+
+	$result = array(
+		"id" => (int)$row_style['id'],
+		"code" => $code,
+		"name" => $row_style['brewStyle'],
+		"category" => $row_style['brewStyleCategory'],
+		"no_numbering" => $no_numbering,
+		// Shown in the panel as "<category> • <style_set>". For every style set
+		// except BJCP, show the competition's own configured set (e.g. an AABC2025
+		// competition's non-cider entry still lives under the legacy AABC2022-tagged
+		// row, but the judge chose "AABC2025" and shouldn't see that internal cascade
+		// seam). BJCP is the deliberate exception: Beer/Cider/Mead each keep their own
+		// true edition tag (BJCP2021/BJCP2025/BJCP2026) - confirmed useful attribution
+		// per the user, not an implementation detail to hide.
+		"style_set" => ((!empty($active_style_set)) && (strpos($row_style['brewStyleVersion'], "BJCP") !== 0)) ? $active_style_set : $row_style['brewStyleVersion'],
+		"official_link" => resolve_style_official_link($row_style, $row_style['brewStyleVersion']),
+		"vital_stats" => style_guideline_vital_stats($row_style),
+		"sections" => array(), // ordered list of {label, text}
+		"source" => "native"
+	);
+
+	$sections_json = $row_style['brewStyleGuidelineSections'];
+	$sections_row = $row_style;
+
+	// AABC cross-reference: its own guideline text is just BJCP's, repackaged
+	// into AABC's categories - every row already carries the BJCP code in
+	// brackets in its own brewStyle name (confirmed for every AABC2022/AABC2025
+	// row checked during scoping, not just the 2025-tagged cider rows - a
+	// non-cider AABC2025-competition entry resolves to its still-AABC2022-tagged
+	// row via the cascade, and needs this same enrichment), so no hand-built
+	// crosswalk table is needed, just a regex pull of that existing text.
+	if ((empty($sections_json)) && (in_array($row_style['brewStyleVersion'], array("AABC2025", "AABC2022"))) && (preg_match('/\[BJCP\s+([A-Za-z0-9]+)\]/', $row_style['brewStyle'], $bjcp_match))) {
+
+		$bjcp_code = $bjcp_match[1];
+		if (preg_match('/^(M\d|C\d|\d{1,2})([A-Z]\d*)$/', $bjcp_code, $code_match)) {
+
+			$bjcp_group = is_numeric($code_match[1]) ? sprintf('%02d', (int)$code_match[1]) : $code_match[1];
+			$bjcp_num = $code_match[2];
+			// Category-only references (e.g. "[BJCP 27]", no letter) have no
+			// single matching sub-style - nothing to cross-reference against.
+			if ($bjcp_num !== "") {
+				foreach (array("BJCP2026", "BJCP2025", "BJCP2021") as $bjcp_version) {
+					$db_conn->where('brewStyleVersion', $bjcp_version);
+					$db_conn->where('brewStyleGroup', $bjcp_group);
+					$db_conn->where('brewStyleNum', $bjcp_num);
+					$row_bjcp = $db_conn->getOne($styles_db_table);
+					if ((!empty($row_bjcp)) && (!empty($row_bjcp['brewStyleGuidelineSections']))) {
+						$sections_json = $row_bjcp['brewStyleGuidelineSections'];
+						$sections_row = $row_bjcp;
+						$result['source'] = "bjcp_crossref";
+						$result['vital_stats'] = style_guideline_vital_stats($row_bjcp);
+						$result['official_link'] = resolve_style_official_link($row_bjcp, $bjcp_version);
+						break;
+					}
+				}
+			}
+			// Unresolved (provisional/category-only code, or the matched BJCP
+			// row itself has no sections) - fall through to AABC's own text.
+		}
+	}
+
+	if (!empty($sections_json)) {
+
+		$decoded = json_decode($sections_json, true);
+		$sections = isset($decoded['sections']) ? $decoded['sections'] : array();
+
+		// NW Cider Cup's own published order: Comments, Appearance, Aroma,
+		// Palate (Flavor & Mouthfeel), Overall Impression. Detected by the
+		// presence of its own distinctive key rather than a passed-in flag,
+		// since that metadata wasn't kept on the row itself.
+		if (isset($sections['palate_flavor_mouthfeel'])) {
+			$order = array(
+				"comments" => "Comments", "appearance" => "Appearance", "aroma" => "Aroma",
+				"palate_flavor_mouthfeel" => "Palate (Flavor & Mouthfeel)", "overall_impression" => "Overall Impression"
+			);
+		}
+		else {
+			// BJCP's own published order (beer/cider/mead all share this shape,
+			// mead simply omitting history/characteristic_ingredients/style_comparison/tags).
+			$order = array(
+				"overall_impression" => "Overall Impression", "aroma" => "Aroma", "appearance" => "Appearance",
+				"flavor" => "Flavor", "mouthfeel" => "Mouthfeel", "ingredients" => "Ingredients",
+				"characteristic_ingredients" => "Characteristic Ingredients", "comments" => "Comments",
+				"history" => "History", "style_comparison" => "Style Comparison",
+				"entry_instructions" => "Entry Instructions", "commercial_examples" => "Commercial Examples",
+				"tags" => "Tags"
+			);
+		}
+
+		if (!empty($decoded['category_description'])) {
+			$result['sections'][] = array("label" => "Category", "text" => $decoded['category_description']);
+		}
+		if (!empty($decoded['description'])) {
+			$result['sections'][] = array("label" => "Description", "text" => $decoded['description']);
+		}
+		foreach ($order as $key => $label) {
+			if (!empty($sections[$key])) $result['sections'][] = array("label" => $label, "text" => $sections[$key]);
+		}
+
+	}
+	else {
+
+		// Fallback: today's existing brewStyleInfo/ComEx/Entry rendering,
+		// unchanged from style_convert()'s own "case 4" (MUST/MAY highlighting
+		// included) - this covers BA2026 (its published format is already one
+		// dense paragraph, nothing else to extract) and anything else that
+		// hasn't been backfilled.
+		$replacement1 = array('Entry Instructions:','Commercial Examples:','must specify','may specify','MUST specify','MAY specify','must provide','must be specified','must declare','must either','must supply','may provide','MUST state');
+		$replacement2 = array('<strong>Entry Instructions:</strong>','<strong>Commercial Examples:</strong>','<strong><u>MUST</u></strong> specify','<strong><u>MAY</u></strong> specify','<strong><u>MUST</u></strong> specify','<strong><u>MAY</u></strong> specify','<u>MUST</u> provide','<strong><u>MUST</u></strong> be specified','<strong><u>MUST</u></strong> declare','<strong><u>MUST</u></strong> either','<strong><u>MUST</u></strong> supply','<strong><u>MAY</u></strong> provide','<strong><u>MUST</u></strong> state');
+
+		if (!empty($sections_row['brewStyleInfo'])) {
+			// BA2026 publishes Color/Clarity/Aroma/Bitterness/Fermentation/Body
+			// (and often Additional Notes) as one dense paragraph rather than
+			// separate sections - split it the same way the other style sets
+			// are already shown, instead of one "Overview" block. Scoped to
+			// BA2026 only, per the user's call: this lookup only covers the
+			// latest version of each body, so the old BA set never reaches here.
+			$ba_split = ($sections_row['brewStyleVersion'] === "BA2026") ? style_guideline_split_ba_info($sections_row['brewStyleInfo']) : null;
+			if (!empty($ba_split)) {
+				foreach ($ba_split as $ba_section) {
+					$result['sections'][] = array("label" => $ba_section['label'], "text" => str_replace($replacement1, $replacement2, $ba_section['text']));
+				}
+			}
+			else {
+				$result['sections'][] = array("label" => "Overview", "text" => str_replace($replacement1, $replacement2, $sections_row['brewStyleInfo']));
+			}
+		}
+		if (!empty($sections_row['brewStyleComEx'])) {
+			$result['sections'][] = array("label" => "Commercial Examples", "text" => str_replace($replacement1, $replacement2, $sections_row['brewStyleComEx']));
+		}
+		if (!empty($sections_row['brewStyleEntry'])) {
+			$result['sections'][] = array("label" => "Entry Instructions", "text" => str_replace($replacement1, $replacement2, $sections_row['brewStyleEntry']));
+		}
+
+	}
+
+	return $result;
+
+}
+
+/**
+ * Splits a BA2026 style's brewStyleInfo paragraph into its own labeled
+ * sections (Color, Clarity, Perceived Malt Aroma & Flavor, Perceived Hop
+ * Aroma & Flavor, Perceived Bitterness, Fermentation Characteristics, Body,
+ * and an optional trailing Additional Notes) instead of showing it as one
+ * block - confirmed every one of BA2026's 169 styles starts with "Color:"
+ * and uses these exact labels, in this exact order, with no other variation
+ * (the only difference between styles is whether the trailing Additional
+ * Notes field is present). Matched case-insensitively since the source
+ * text's own casing isn't fully consistent ("Perceived bitterness" vs
+ * Title Case everywhere else; "Additional notes" vs "Additional Notes").
+ *
+ * Returns null (caller falls back to showing the raw text as one "Overview"
+ * section) if the text doesn't start with a recognized label - defends
+ * against a future BA2026 catalog update changing this format rather than
+ * silently mangling or dropping content.
+ */
+function style_guideline_split_ba_info($text) {
+
+	$canonical_labels = array(
+		"Color", "Clarity", "Perceived Malt Aroma & Flavor", "Perceived Hop Aroma & Flavor",
+		"Perceived Bitterness", "Fermentation Characteristics", "Body", "Additional Notes"
+	);
+
+	$alt = implode("|", array_map(function($label){ return preg_quote($label, '/'); }, $canonical_labels));
+	$parts = preg_split('/(?:^|\s)('.$alt.'):\s*/i', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+	if ((count($parts) < 3) || (trim($parts[0]) !== "")) return null;
+
+	$sections = array();
+	for ($i = 1; $i < count($parts); $i += 2) {
+
+		$value = trim($parts[$i + 1]);
+		if ($value === "") continue;
+
+		$label = $parts[$i];
+		foreach ($canonical_labels as $canonical_label) {
+			if (strcasecmp($canonical_label, $label) === 0) { $label = $canonical_label; break; }
+		}
+
+		$sections[] = array("label" => $label, "text" => $value);
+
+	}
+
+	return empty($sections) ? null : $sections;
+
+}
+
+/**
+ * Shared vital-stats formatting (OG/FG/ABV/Bitterness/Color with
+ * srm_color() badges) - factored out of style_convert()'s "case 4" so
+ * get_style_guideline_info() can reuse it exactly, including for a
+ * cross-referenced BJCP row (AABC2025's own vital stats are its own, not
+ * necessarily identical to the BJCP style it otherwise borrows text from).
+ */
+function style_guideline_vital_stats($row_style) {
+
+	if (empty($row_style['brewStyleOG'])) $styleOG = "Varies";
+	else $styleOG = number_format((float)$row_style['brewStyleOG'], 3, '.', '')." - ".number_format((float)$row_style['brewStyleOGMax'], 3, '.', '');
+
+	if (empty($row_style['brewStyleFG'])) $styleFG = "Varies";
+	else $styleFG = number_format((float)$row_style['brewStyleFG'], 3, '.', '')." - ".number_format((float)$row_style['brewStyleFGMax'], 3, '.', '');
+
+	if (empty($row_style['brewStyleABV'])) $styleABV = "Varies";
+	else $styleABV = $row_style['brewStyleABV']." - ".$row_style['brewStyleABVMax'];
+
+	if (empty($row_style['brewStyleIBU'])) $styleIBU = "Varies";
+	elseif ($row_style['brewStyleIBU'] == "N/A") $styleIBU = "N/A";
+	elseif (!empty($row_style['brewStyleIBU'])) $styleIBU = ltrim($row_style['brewStyleIBU'], "0")." - ".ltrim($row_style['brewStyleIBUMax'], "0")." IBU";
+	else $styleIBU = "";
+
+	$styleColorHtml = "";
+	if (empty($row_style['brewStyleSRM'])) $styleColor = "Varies";
+	elseif ($row_style['brewStyleSRM'] == "N/A") $styleColor = "N/A";
+	elseif (!empty($row_style['brewStyleSRM'])) {
+		$SRMmin = ltrim($row_style['brewStyleSRM'], "0");
+		$SRMmax = ltrim($row_style['brewStyleSRMMax'], "0");
+		$color1 = ($SRMmin >= "15") ? "#ffffff" : "#000000";
+		$color2 = ($SRMmax >= "15") ? "#ffffff" : "#000000";
+		$styleColor = $SRMmin." - ".$SRMmax." SRM";
+		$styleColorHtml = "<span class=\"badge\" style=\"background-color: ".srm_color($SRMmin,"srm")."; color: ".$color1."\">&nbsp;".$SRMmin."&nbsp;</span> - <span class=\"badge\" style=\"background-color: ".srm_color($SRMmax,"srm")."; color: ".$color2."\">&nbsp;".$SRMmax."&nbsp;</span> SRM";
+	}
+	else $styleColor = "";
+
+	return array(
+		"og" => $styleOG, "fg" => $styleFG, "abv" => $styleABV, "ibu" => $styleIBU,
+		"color" => $styleColor, "color_html" => $styleColorHtml
+	);
+
+}
+
+/**
+ * Matches each extracted/ported style guideline JSON file (data/style_guidelines/*.json - the
+ * raw source PDFs stay out of version control per the licensing notes, but these extracted
+ * files are committed, so they ship with every release) to its row in {prefix}styles (by
+ * brewStyleVersion + brewStyleGroup + brewStyleNum) and writes the full section data into
+ * brewStyleGuidelineSections.
+ *
+ * Shared by update/run_update.php (runs this automatically, once, the moment the
+ * brewStyleGuidelineSections column is first added during a real installation's upgrade - no
+ * CLI/manual step needed) and data/style_guidelines/backfill_guideline_sections.php (a thin
+ * wrapper kept as a standalone dev tool for re-running by hand, e.g. after adding a new body's
+ * extraction). Keeping the matching logic in exactly one place means the two call sites can
+ * never drift apart on what "backfilled" means.
+ *
+ * Safe to re-run: every matched row is simply overwritten with the same (or newer) JSON.
+ *
+ * Returns array('matched' => int, 'unmatched' => array of human-readable strings) - unmatched
+ * entries are expected in some cases (BJCP's own "27A1"-style Historical Beer/regional-IPA/
+ * "Local Styles" sub-splits have no official BJCP guideline text at all) and aren't failures.
+ */
+function backfill_style_guideline_sections($db_conn, $prefix) {
+
+	$data_dir = ROOT.'data'.DIRECTORY_SEPARATOR.'style_guidelines'.DIRECTORY_SEPARATOR;
+	$styles_table = $prefix.'styles';
+
+	$sources = array(
+
+		'BJCP Beer 2021' => array(
+			'file' => $data_dir.'bjcp_2021_beer.json',
+			'map' => function($code) {
+				if (!preg_match('/^(\d{1,2})([A-Z]\d*)$/', $code, $m)) return null;
+				return array('BJCP2021', sprintf('%02d', (int)$m[1]), $m[2]);
+			}
+		),
+
+		'BJCP Cider 2025' => array(
+			'file' => $data_dir.'bjcp_2025_cider.json',
+			'map' => function($code) {
+				if (!preg_match('/^(C\d)([A-Z]\d*)$/', $code, $m)) return null;
+				return array('BJCP2025', $m[1], $m[2]);
+			}
+		),
+
+		'BJCP Mead 2026' => array(
+			'file' => $data_dir.'bjcp_2026_mead.json',
+			'map' => function($code) {
+				if (!preg_match('/^(M\d)([A-Z]\d*)$/', $code, $m)) return null;
+				return array('BJCP2026', $m[1], $m[2]);
+			}
+		),
+
+		'NW Cider Cup 2026' => array(
+			'file' => $data_dir.'nwcc_2026.json',
+			// This extraction keeps the PDF's own numbering (no "C" prefix, no invented
+			// letter for single-style groups) - the "C" prefix and the "A" default for
+			// letter-less groups are BCOEM's own internal convention, added back here.
+			'map' => function($code) {
+				if (!preg_match('/^(\d)([A-C]?)$/', $code, $m)) return null;
+				$letter = $m[2] !== '' ? $m[2] : 'A';
+				return array('NWCiderCup', 'C'.$m[1], $letter);
+			}
+		)
+
+	);
+
+	$total_matched = 0;
+	$unmatched = array();
+
+	foreach ($sources as $label => $source) {
+
+		if (!file_exists($source['file'])) {
+			$unmatched[] = "[$label] source file not found: ".$source['file'];
+			continue;
+		}
+
+		$json = json_decode(file_get_contents($source['file']), true);
+		if (($json === null) || (!isset($json['styles']))) {
+			$unmatched[] = "[$label] failed to parse JSON";
+			continue;
+		}
+
+		foreach ($json['styles'] as $code => $style) {
+
+			$key = $source['map']($code);
+			if ($key === null) {
+				$unmatched[] = "[$label] $code (code did not parse)";
+				continue;
+			}
+			list($version, $group, $num) = $key;
+
+			$sections_payload = $style;
+			unset($sections_payload['code'], $sections_payload['guide'], $sections_payload['type']);
+
+			$db_conn->where('brewStyleVersion', $version);
+			$db_conn->where('brewStyleGroup', $group);
+			$db_conn->where('brewStyleNum', $num);
+			$rows = $db_conn->get($styles_table, null, 'id');
+
+			if (empty($rows)) {
+				$unmatched[] = "[$label] $code -> $version/$group/$num (no matching DB row)";
+				continue;
+			}
+			if (count($rows) > 1) {
+				$unmatched[] = "[$label] $code -> $version/$group/$num (".count($rows)." DB rows matched - ambiguous, skipped)";
+				continue;
+			}
+
+			$db_conn->where('id', $rows[0]['id']);
+			$db_conn->update($styles_table, array(
+				'brewStyleGuidelineSections' => json_encode($sections_payload, JSON_UNESCAPED_UNICODE)
+			));
+			$total_matched++;
+
+		}
+
+	}
+
+	return array('matched' => $total_matched, 'unmatched' => $unmatched);
+
 }
 
 function get_table_info($input,$method,$table_id,$db_table,$param,$base_url="") {
@@ -2885,7 +3692,12 @@ function get_bjcp_entry_count($filter = "default") {
 function get_evaluation_count($method,$table_id="default") {
 
 	require(CONFIG.'config.php');
+	require_once(LIB.'update.lib.php');
 	$db_conn = new MysqliDb($connection);
+
+	// Drafts (in-progress autosaves, never finalized) are not evaluations yet -
+	// exclude them from every count this function returns.
+	if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
 
 	if ($method == "total") $row = $db_conn->getOne($prefix."evaluation", "COUNT(*) as 'count'");
 
@@ -3146,8 +3958,21 @@ function winner_check($id,$judging_scores_db_table,$judging_tables_db_table,$bre
 
 				else $chosen_style_set = $_SESSION['prefsStyleSet'];
 
-				$query_style = "SELECT brewStyle FROM ".$styles_db_table." WHERE (brewStyleVersion=? OR brewStyleOwn='custom') AND brewStyleGroup=? AND brewStyleNum=?";
-				$row_style = $db_conn->rawQueryOne($query_style, array($chosen_style_set, $row_entry['brewCategorySort'], $row_entry['brewSubCategory']));
+				// AABC2025 is itself a cascade: cider styles are tagged AABC2025, everything
+				// else is still tagged AABC2022 (see constants.inc.php's own AABC2025 cascade
+				// condition). Cider's numbering was fully reused/renumbered for 2025 (the same
+				// group/num that held an old AABC2022 cider style can hold a different AABC2025
+				// one), so a plain version OR can match the wrong, superseded row - disambiguate
+				// by brewStyleType via style_set_cascade_where(), same as its own condition.
+				if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+					list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+					$query_style = "SELECT brewStyle FROM ".$styles_db_table." WHERE (".$cascade_where.") AND brewStyleGroup=? AND brewStyleNum=?";
+					$row_style = $db_conn->rawQueryOne($query_style, array_merge($cascade_params, array($row_entry['brewCategorySort'], $row_entry['brewSubCategory'])));
+				}
+				else {
+					$query_style = "SELECT brewStyle FROM ".$styles_db_table." WHERE (brewStyleVersion=? OR brewStyleOwn='custom') AND brewStyleGroup=? AND brewStyleNum=?";
+					$row_style = $db_conn->rawQueryOne($query_style, array($chosen_style_set, $row_entry['brewCategorySort'], $row_entry['brewSubCategory']));
+				}
 
 				$r = display_place($row_scores['scorePlace'],1).": ".$row_style['brewStyle']." (".$row_entry['brewCategory'].$row_entry['brewSubCategory'].")";
 
@@ -4305,8 +5130,21 @@ function limit_subcategory($style,$pref_num,$pref_exception_sub_num,$pref_except
 
 	else $chosen_style_set = $_SESSION['prefsStyleSet'];
 
-	$query_style = "SELECT id FROM ".$styles_db_table." WHERE (brewStyleVersion=? OR brewStyleOwn='custom') AND brewStyleGroup=? AND brewStyleNum=?";
-	$row_style = $db_conn->rawQueryOne($query_style, array($chosen_style_set, $style_num, $style_break[1]));
+	// AABC2025 is itself a cascade: cider styles are tagged AABC2025, everything
+	// else is still tagged AABC2022 (see constants.inc.php's own AABC2025 cascade
+	// condition). Cider's numbering was fully reused/renumbered for 2025 (the same
+	// group/num that held an old AABC2022 cider style can hold a different AABC2025
+	// one), so a plain version OR can match the wrong, superseded row - disambiguate
+	// by brewStyleType via style_set_cascade_where(), same as its own condition.
+	if ($_SESSION['prefsStyleSet'] == "AABC2025") {
+		list($cascade_where, $cascade_params) = style_set_cascade_where("AABC2025");
+		$query_style = "SELECT id FROM ".$styles_db_table." WHERE (".$cascade_where.") AND brewStyleGroup=? AND brewStyleNum=?";
+		$row_style = $db_conn->rawQueryOne($query_style, array_merge($cascade_params, array($style_num, $style_break[1])));
+	}
+	else {
+		$query_style = "SELECT id FROM ".$styles_db_table." WHERE (brewStyleVersion=? OR brewStyleOwn='custom') AND brewStyleGroup=? AND brewStyleNum=?";
+		$row_style = $db_conn->rawQueryOne($query_style, array($chosen_style_set, $style_num, $style_break[1]));
+	}
 
 	$style_id = "";
 	if ($row_style) $style_id = $row_style['id'];
@@ -4906,10 +5744,17 @@ function entry_flight_assignment($eid,$table_id) {
 	return $row_flight_assign['flightNumber'];
 }
 
-function flight_count_info($eid,$method) {
+function flight_count_info($eid,$method,$judge_id = null) {
 
 	require(CONFIG.'config.php');
 	$db_conn = new MysqliDb($connection);
+
+	// Defaults to the logged-in user for backward compatibility, but the
+	// caller should always pass the judge actually filling out the
+	// scoresheet - when an admin is adding/editing on a judge's behalf,
+	// $_SESSION['user_id'] is the ADMIN, not that judge, and using it here
+	// would count the admin's own (near-zero) progress instead.
+	if ($judge_id === null) $judge_id = $_SESSION['user_id'];
 
 	// Get the flight where entry is assigned
 	$r = array(
@@ -4917,51 +5762,54 @@ function flight_count_info($eid,$method) {
 		"total_flight_evals" => 0
 	);
 
+	if ($method != 0) return $r;
+
 	$db_conn->where('flightEntryID', $eid);
 	$db_conn->orderBy('id', 'DESC');
-	$row_flight_assign = $db_conn->getOne($prefix."judging_flights", "flightNumber,flightTable");
+	$row_flight_assign = $db_conn->getOne($prefix."judging_flights", "flightTable,flightRound");
 
-	if (($method == 0) && (!empty($row_flight_assign))) {
+	if (empty($row_flight_assign)) return $r;
 
-		// Get count of entries in that flight
-		$db_conn->where('flightTable', $row_flight_assign['flightTable']);
-		$db_conn->where('flightNumber', $row_flight_assign['flightNumber']);
-		$rows_flight_info = $db_conn->get($prefix."judging_flights", null, "id,flightEntryID");
-		$totalRows_flight_info = $db_conn->count;
-		//$totalRows_flight_info = 0;
+	// Queued mode works the whole table as one continuous queue (no
+	// meaningful round subdivision for this purpose), so the suggested
+	// position is bounded by every entry at the table; non-queued mode
+	// assigns a judge to one specific Round, so it's bounded to just that
+	// round's entries instead - otherwise the count could (and did) run
+	// higher than the entries the judge is actually working through.
+	$queued = ((isset($_SESSION['jPrefsQueued'])) && ($_SESSION['jPrefsQueued'] == "Y"));
 
-		// Get eids of ALL entries in that flight
+	$db_conn->where('flightTable', $row_flight_assign['flightTable']);
+	if (!$queued) $db_conn->where('flightRound', $row_flight_assign['flightRound']);
+	$rows_flight_entries = $db_conn->get($prefix."judging_flights", null, "DISTINCT flightEntryID");
 
-		$flight_entry_ids = array();
-		$flight_evals = 0;
-
-		if ($totalRows_flight_info > 0) {
-			foreach ($rows_flight_info as $row_flight_info) {
-				$flight_entry_ids[] = $row_flight_info['flightEntryID'];
-			}
-		}
-
-		foreach ($flight_entry_ids as $eid) {
-			$db_conn->where('evalTable', $row_flight_assign['flightTable']);
-			$rows_flight_evals = $db_conn->get($prefix."evaluation", null, "DISTINCT eid");
-			$totalRows_flight_evals = $db_conn->count;
-			$flight_evals =+ $totalRows_flight_evals;
-		}
-
-		$r = array(
-			"total_flight_entries" => $totalRows_flight_info,
-			"total_flight_evals" => $flight_evals
-		);
-		
+	$flight_entry_ids = array();
+	foreach ($rows_flight_entries as $row_flight_entry) {
+		$flight_entry_ids[] = $row_flight_entry['flightEntryID'];
 	}
-	
+
+	$total_flight_evals = 0;
+	if (!empty($flight_entry_ids)) {
+		$placeholders = implode(",", array_fill(0, count($flight_entry_ids), "?"));
+		$params = $flight_entry_ids;
+		$params[] = $judge_id;
+		$query = "SELECT COUNT(DISTINCT eid) AS count FROM ".$prefix."evaluation WHERE eid IN (".$placeholders.") AND evalJudgeInfo=?".eval_draft_filter_clause(TRUE);
+		$row_evals = $db_conn->rawQueryOne($query, $params);
+		if (!empty($row_evals)) $total_flight_evals = (int)$row_evals['count'];
+	}
+
+	$r = array(
+		"total_flight_entries" => count($flight_entry_ids),
+		"total_flight_evals" => $total_flight_evals
+	);
+
 	return $r;
-	
+
 }
 
 function user_submitted_eval($uid,$eid) {
 
 	require(CONFIG.'config.php');
+	require_once(LIB.'update.lib.php');
 	$db_conn = new MysqliDb($connection);
 
 	$eval_columns = "id, evalScoresheet, evalAromaScore, evalAppearanceScore, evalFlavorScore, evalMouthfeelScore, evalOverallScore, evalFinalScore, evalTable, evalMiniBOS";
@@ -4970,10 +5818,40 @@ function user_submitted_eval($uid,$eid) {
 		$db_conn->where('evalJudgeInfo', $uid);
 		$db_conn->where('eid', $eid);
 	}
+	// A draft (in-progress autosave, never finalized by the judge) is not a
+	// submitted evaluation - exclude it so every caller's "has this judge
+	// scored this entry" check stays correct without needing to know about evalDraft.
+	if (check_update("evalDraft", $prefix."evaluation")) $db_conn->where("(evalDraft <> '1' OR evalDraft IS NULL)");
 	$row_eval_sub = $db_conn->getOne($prefix."evaluation", $eval_columns);
 	$totalRows_eval_sub = $db_conn->count;
 
 	if ($totalRows_eval_sub > 0) return $row_eval_sub;
+	else return "";
+
+}
+
+/**
+ * Returns the current judge's own in-progress autosave draft for an entry
+ * (if any), so the dashboard can distinguish "started but not yet submitted"
+ * from "never started" - user_submitted_eval() deliberately excludes drafts,
+ * so this is the only place that still looks for one.
+ */
+function user_eval_draft($uid,$eid) {
+
+	require(CONFIG.'config.php');
+	require_once(LIB.'update.lib.php');
+
+	if (!check_update("evalDraft", $prefix."evaluation")) return "";
+
+	$db_conn = new MysqliDb($connection);
+	$db_conn->where('evalJudgeInfo', $uid);
+	$db_conn->where('eid', $eid);
+	$db_conn->where('evalDraft', '1');
+	$db_conn->orderBy('id', 'DESC');
+	$row_eval_draft = $db_conn->getOne($prefix."evaluation", "id, evalScoresheet, evalUpdatedDate");
+	$totalRows_eval_draft = $db_conn->count;
+
+	if ($totalRows_eval_draft > 0) return $row_eval_draft;
 	else return "";
 
 }
@@ -5001,6 +5879,11 @@ function eval_exits($eid="default",$method="default",$dbTable) {
 
 			else {
 
+				// evalDraft rows (in-progress autosaves, never finalized by the judge) must
+				// never leak into these comparison sets - a judge still mid-scoring would
+				// otherwise show up as "another judge's score" on someone else's scoresheet.
+				if ((isset($row_eval_exists['evalDraft'])) && ($row_eval_exists['evalDraft'] == 1)) continue;
+
 				if ($method == "judge_scores") {
 					$eval_score = $row_eval_exists['evalAromaScore'] + $row_eval_exists['evalAppearanceScore'] + $row_eval_exists['evalFlavorScore'] + $row_eval_exists['evalMouthfeelScore'] + $row_eval_exists['evalOverallScore'];
 					$evals[] = (string)$eval_score;
@@ -5020,6 +5903,299 @@ function eval_exits($eid="default",$method="default",$dbTable) {
 	}
 
 	return $evals;
+
+}
+
+/**
+ * Returns a SQL fragment excluding in-progress autosave drafts (evalDraft=1)
+ * from an evaluation-table query - every query against real/finalized scoring
+ * data should apply this. Degrades to an empty string if the evalDraft column
+ * hasn't been migrated onto this install yet, so callers stay safe mid-upgrade.
+ *
+ * @param bool $prepend_and TRUE returns " AND (...)" to append to an existing
+ *   WHERE; FALSE (default) returns a standalone " WHERE (...)".
+ */
+function eval_draft_filter_clause($prepend_and = FALSE) {
+
+	require(CONFIG.'config.php');
+	require_once(LIB.'update.lib.php');
+
+	if (!check_update("evalDraft", $prefix."evaluation")) return "";
+
+	if ($prepend_and) return " AND (evalDraft <> '1' OR evalDraft IS NULL)";
+	return " WHERE (evalDraft <> '1' OR evalDraft IS NULL)";
+
+}
+
+/**
+ * Averages the five criterion scores across every non-draft evaluation for an
+ * entry, rounds to the nearest 0.5, and writes it into the NEW, informational
+ * evalComputedConsensus column on every one of those rows.
+ *
+ * Deliberately does NOT touch evalFinalScore ("Assigned Score") - that field
+ * is manually entered by each judge on the scoresheet (with its own existing
+ * mismatch-warning UI via eval_exits()) and must never be silently overwritten.
+ * This is a separate, additive signal for the Judging Progress/Entrant and Category
+ * Placement Tracker dashboards only, kept intentionally easy to remove later 
+ * if it's not useful in practice.
+ *
+ * No-ops (returns FALSE) if the entry has zero non-draft evaluations.
+ */
+function recompute_eval_computed_consensus($eid) {
+
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	$eid = (int)$eid;
+
+	$query_evals = "SELECT evalAromaScore, evalAppearanceScore, evalFlavorScore, evalMouthfeelScore, evalOverallScore FROM ".$prefix."evaluation WHERE eid=?".eval_draft_filter_clause(TRUE);
+	$rows_evals = $db_conn->rawQuery($query_evals, array($eid));
+	$totalRows_evals = count($rows_evals);
+
+	if ($totalRows_evals == 0) return FALSE;
+
+	$total = 0;
+	foreach ($rows_evals as $row_evals) {
+		$total += ((int)$row_evals['evalAromaScore'] + (int)$row_evals['evalAppearanceScore'] + (int)$row_evals['evalFlavorScore'] + (int)$row_evals['evalMouthfeelScore'] + (int)$row_evals['evalOverallScore']);
+	}
+
+	$consensus = round(($total / $totalRows_evals) * 2) / 2; // nearest 0.5
+
+	$query_update = "UPDATE ".$prefix."evaluation SET evalComputedConsensus=? WHERE eid=?".eval_draft_filter_clause(TRUE);
+	$db_conn->rawQuery($query_update, array($consensus, $eid));
+
+	return $consensus;
+
+}
+
+/**
+ * Can $uid (at $user_level) view the evaluation(s) for entry $eid?
+ *
+ * Admin/organizer (userLevel<=1) is always allowed. Otherwise TRUE if any of:
+ *  - $allow_entry_owner and $uid owns the entry, AND (if
+ *    $require_scores_release_for_owner) scores/winners are actually released yet.
+ *  - $uid is a judge who has already authored an evaluation for this entry.
+ *  - $uid is a judge currently assigned to the entry's table (via
+ *    judging_flights, falling back to an existing eval row's evalTable if the
+ *    flight assignment can't be found).
+ *
+ * $archive_suffix lets this run against an archived competition's cloned
+ * brewing/evaluation tables (e.g. "_2024") - no current caller passes one,
+ * but it's here so archived-competition viewers aren't a special case later.
+ */
+function can_view_entry_evaluation($eid, $uid, $user_level, $allow_entry_owner = TRUE, $require_scores_release_for_owner = TRUE, $archive_suffix = "") {
+
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	if ((int)$user_level <= 1) return TRUE;
+
+	$uid = (int)$uid;
+	$eid = (int)$eid;
+	if (($uid <= 0) || ($eid <= 0)) return FALSE;
+
+	$brewing_table = $prefix."brewing".$archive_suffix;
+	$evaluation_table = $prefix."evaluation".$archive_suffix;
+
+	$row_entry = $db_conn->rawQueryOne("SELECT brewBrewerID FROM ".$brewing_table." WHERE id=?", array($eid));
+	if (empty($row_entry)) return FALSE;
+
+	if (($allow_entry_owner) && ((int)$row_entry['brewBrewerID'] == $uid)) {
+
+		if (!$require_scores_release_for_owner) return TRUE;
+
+		$scores_released = FALSE;
+		if ((isset($_SESSION['prefsDisplayScores'])) && ($_SESSION['prefsDisplayScores'] == "Y")) $scores_released = TRUE;
+		if ((isset($_SESSION['prefsDisplayWinners'])) && ($_SESSION['prefsDisplayWinners'] == "Y") && (judging_winner_display($_SESSION['prefsWinnerDelay']))) $scores_released = TRUE;
+
+		if ($scores_released) return TRUE;
+
+	}
+
+	// Judge who already authored an evaluation for this entry.
+	$row_author = $db_conn->rawQueryOne("SELECT COUNT(*) AS count FROM ".$evaluation_table." WHERE eid=? AND evalJudgeInfo=?", array($eid, $uid));
+	if ((!empty($row_author)) && ($row_author['count'] > 0)) return TRUE;
+
+	// Judge assigned to the entry's table (current flight assignment, falling
+	// back to an existing eval row's evalTable if no flight record is found).
+	$entry_table_id = 0;
+	$row_flight = $db_conn->rawQueryOne("SELECT flightTable FROM ".$prefix."judging_flights WHERE flightEntryID=? ORDER BY id ASC LIMIT 1", array($eid));
+	if (!empty($row_flight)) $entry_table_id = (int)$row_flight['flightTable'];
+	else {
+		$row_eval_table = $db_conn->rawQueryOne("SELECT evalTable FROM ".$evaluation_table." WHERE eid=? AND evalTable IS NOT NULL ORDER BY id ASC LIMIT 1", array($eid));
+		if (!empty($row_eval_table)) $entry_table_id = (int)$row_eval_table['evalTable'];
+	}
+
+	if ($entry_table_id > 0) {
+		$row_assigned = $db_conn->rawQueryOne("SELECT COUNT(*) AS count FROM ".$prefix."judging_assignments WHERE bid=? AND assignTable=? AND assignment='J'", array($uid, $entry_table_id));
+		if ((!empty($row_assigned)) && ($row_assigned['count'] > 0)) return TRUE;
+	}
+
+	return FALSE;
+
+}
+
+/**
+ * Generic "is this session preference set to X" check - loosely compares as
+ * strings so it works whether the preference is stored as an int, a
+ * tinyint-as-string, or a char flag like "Y".
+ */
+function session_pref_enabled($key, $on_value = 1) {
+
+	if ((!isset($_SESSION[$key])) || ($_SESSION[$key] === "") || (is_null($_SESSION[$key]))) return FALSE;
+	return ((string)$_SESSION[$key] === (string)$on_value);
+
+}
+
+/**
+ * Word-counts a single evaluation row's free-text comment fields - the
+ * fields a judge actually composes themselves (the Classic form's five
+ * criterion comment boxes, the Checklist form's "describe further" boxes,
+ * and the Structured form's descriptor/flaw/notes fields) - never the
+ * checkbox/dropdown selections stored alongside them (evalAromaChecklist,
+ * evalDrinkability, etc.) or the entrant-supplied evalSpecialIngredients.
+ * Used only by get_all_judges_analytics_stats() below, for the Judging
+ * Analytics admin page.
+ */
+function evaluation_word_count($row) {
+
+	$fields = array(
+		'evalAromaComments', 'evalAppearanceComments', 'evalFlavorComments', 'evalMouthfeelComments', 'evalOverallComments',
+		'evalAromaChecklistDesc', 'evalAppearanceChecklistDesc', 'evalFlavorChecklistDesc', 'evalMouthfeelChecklistDesc', 'evalOverallChecklistDesc',
+		'evalDescriptors', 'evalFlaws', 'evalOtherNotes', 'evalBottleNotes'
+	);
+
+	$count = 0;
+	foreach ($fields as $field) {
+		if (empty($row[$field])) continue;
+		$text = trim(strip_tags((string)$row[$field]));
+		if ($text === "") continue;
+		$count += count(preg_split('/\s+/', $text, -1, PREG_SPLIT_NO_EMPTY));
+	}
+
+	return $count;
+
+}
+
+/**
+ * Per-judge comment-length/duration stats for the Judging Analytics admin
+ * page. Iterates every non-draft evaluation (eval_draft_filter_clause()),
+ * tallies each judge's average comment word count and average
+ * evalDurationSec (only across rows where a duration was actually
+ * captured - see eval/process.eval.php, fresh "add" submits only), plus
+ * competition-wide averages for both, and flags any judge whose average is
+ * 30%+ below the competition average on either metric. Purely
+ * informational - no action/notification is wired beyond the flag itself.
+ *
+ * @return array {
+ *   "judges": array of {uid, name, eval_count, avg_words, avg_duration_sec, flagged},
+ *   "avg_words": float, "avg_duration_sec": float|null, "eval_count": int
+ * }
+ */
+function get_all_judges_analytics_stats() {
+
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	$result = array("judges" => array(), "avg_words" => 0, "avg_duration_sec" => null, "eval_count" => 0);
+
+	$query = "SELECT e.evalJudgeInfo,
+				e.evalAromaComments, e.evalAppearanceComments, e.evalFlavorComments, e.evalMouthfeelComments, e.evalOverallComments,
+				e.evalAromaChecklistDesc, e.evalAppearanceChecklistDesc, e.evalFlavorChecklistDesc, e.evalMouthfeelChecklistDesc, e.evalOverallChecklistDesc,
+				e.evalDescriptors, e.evalFlaws, e.evalOtherNotes, e.evalBottleNotes,
+				e.evalDurationSec
+			FROM ".$prefix."evaluation e".eval_draft_filter_clause();
+	$rows = $db_conn->rawQuery($query);
+
+	$by_judge = array();
+	$total_words = 0;
+	$total_eval_count = 0;
+	$total_duration = 0;
+	$total_duration_count = 0;
+
+	foreach ($rows as $row) {
+
+		$uid = (int)$row['evalJudgeInfo'];
+		if ($uid <= 0) continue;
+
+		if (!isset($by_judge[$uid])) {
+			$by_judge[$uid] = array("eval_count" => 0, "word_total" => 0, "duration_total" => 0, "duration_count" => 0);
+		}
+
+		$words = evaluation_word_count($row);
+		$by_judge[$uid]['eval_count'] += 1;
+		$by_judge[$uid]['word_total'] += $words;
+		$total_words += $words;
+		$total_eval_count += 1;
+
+		if ((($row['evalDurationSec'] !== NULL) && ($row['evalDurationSec'] !== "")) && ((int)$row['evalDurationSec'] > 0)) {
+			$by_judge[$uid]['duration_total'] += (int)$row['evalDurationSec'];
+			$by_judge[$uid]['duration_count'] += 1;
+			$total_duration += (int)$row['evalDurationSec'];
+			$total_duration_count += 1;
+		}
+	}
+
+	if (empty($by_judge)) return $result;
+
+	$avg_words = ($total_eval_count > 0) ? ($total_words / $total_eval_count) : 0;
+	$avg_duration = ($total_duration_count > 0) ? ($total_duration / $total_duration_count) : null;
+
+	$uids = array_keys($by_judge);
+	$placeholders = implode(",", array_fill(0, count($uids), "?"));
+	$rows_judges = $db_conn->rawQuery("SELECT uid, brewerFirstName, brewerLastName FROM ".$prefix."brewer WHERE uid IN (".$placeholders.")", $uids);
+	$names = array();
+	foreach ($rows_judges as $row_judge) {
+		$last = trim((string)$row_judge['brewerLastName']);
+		$first = trim((string)$row_judge['brewerFirstName']);
+		$name = (($last !== "") && ($first !== "")) ? $last.", ".$first : trim($last.$first);
+		$names[(int)$row_judge['uid']] = ($name !== "") ? $name : ("Judge #".(int)$row_judge['uid']);
+	}
+
+	foreach ($by_judge as $uid => $stats) {
+
+		$judge_avg_words = ($stats['eval_count'] > 0) ? ($stats['word_total'] / $stats['eval_count']) : 0;
+		$judge_avg_duration = ($stats['duration_count'] > 0) ? ($stats['duration_total'] / $stats['duration_count']) : null;
+
+		// Percent difference from the competition average - matches the
+		// fork's own get_all_judges_analytics_stats()/judging_analytics.admin.php
+		// ("Words/Time Delta vs. Avg." columns): negative means below
+		// average. Null (not just 0) when there's no competition average (or,
+		// for duration, no judge average) to compare against at all.
+		$words_delta_pct = ($avg_words > 0) ? round((($judge_avg_words - $avg_words) / $avg_words) * 100) : null;
+		$duration_delta_pct = (($avg_duration !== null) && ($avg_duration > 0) && ($judge_avg_duration !== null)) ? round((($judge_avg_duration - $avg_duration) / $avg_duration) * 100) : null;
+
+		// Same 30%-below-average threshold as the fork, computed per metric
+		// so the page can highlight specifically which factor(s) triggered
+		// the flag, not just that the row was flagged.
+		$words_flagged = (($avg_words > 0) && ($judge_avg_words <= ($avg_words * 0.7)));
+		$words_flagged_beyond = (($avg_words > 0) && ($judge_avg_words >= ($avg_words * 1.3)));
+		$duration_flagged = (($avg_duration !== null) && ($judge_avg_duration !== null) && ($judge_avg_duration <= ($avg_duration * 0.7)));
+		$duration_flagged_beyond = (($avg_duration !== null) && ($judge_avg_duration !== null) && ($judge_avg_duration >= ($avg_duration * 1.3)));
+
+		$result['judges'][] = array(
+			"uid" => $uid,
+			"name" => (isset($names[$uid])) ? $names[$uid] : ("Judge #".$uid),
+			"eval_count" => $stats['eval_count'],
+			"avg_words" => round($judge_avg_words, 1),
+			"words_delta_pct" => $words_delta_pct,
+			"words_flagged" => $words_flagged,
+			"words_flagged_beyond" => $words_flagged_beyond,
+			"avg_duration_sec" => ($judge_avg_duration !== null) ? round($judge_avg_duration) : null,
+			"duration_delta_pct" => $duration_delta_pct,
+			"duration_flagged" => $duration_flagged,
+			"duration_flagged_beyond" => $duration_flagged_beyond,
+			"flagged" => ($words_flagged || $duration_flagged)
+		);
+	}
+
+	usort($result['judges'], function($a, $b) { return strcmp($a['name'], $b['name']); });
+
+	$result['avg_words'] = round($avg_words, 1);
+	$result['avg_duration_sec'] = ($avg_duration !== null) ? round($avg_duration) : null;
+	$result['eval_count'] = $total_eval_count;
+
+	return $result;
 
 }
 

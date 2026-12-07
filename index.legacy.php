@@ -138,7 +138,12 @@ include (SECTIONS.'alerts.sec.php');
             if (($_SESSION['prefsEval'] == 1) && ($go == "evaluation")) {
                 if ($action == "default") include (EVALS.'dashboard.eval.php');
                 if (($action == "add") || ($action == "edit")) include (EVALS.'scoresheet.eval.php');
+                if (($action == "overview") && (session_pref_enabled('prefsEvalAdminTools', 1))) include (EVALS.'overview.eval.php');
+                if (($action == "judge_view") && (session_pref_enabled('prefsEvalAdminTools', 1))) include (EVALS.'judge_view.eval.php');
+                if (($action == "entrant_tracker") && (session_pref_enabled('prefsEvalAdminTools', 1))) include (EVALS.'entrant_tracker.eval.php');
             }
+
+            if (($go == "judging_analytics") && (session_pref_enabled('jPrefsJudgeStats', 'Y'))) include (ADMIN.'judging_analytics.admin.php');
 
             if ($_SESSION['userLevel'] == "0") {
 
@@ -147,6 +152,7 @@ include (SECTIONS.'alerts.sec.php');
                 if ($go == "styles") include (ADMIN.'styles.admin.php');
                 if ($go == "styles_import") include (ADMIN.'styles_import.admin.php');
                 if ($go == "archive") include (ADMIN.'archive.admin.php');
+                if ($go == "double_encoding") include (ADMIN.'double_encoding.admin.php');
                 if ($go == "make_admin") include (ADMIN.'make_admin.admin.php');
                 if ($go == "contest_info") include (ADMIN.'competition_info.admin.php');
                 if ($go == "preferences") include (ADMIN.'site_preferences.admin.php');
@@ -159,6 +165,7 @@ include (SECTIONS.'alerts.sec.php');
                 if ($go == "upload") include (ADMIN.'upload.admin.php');
                 if ($go == "change_user_password") include (ADMIN.'change_user_password.admin.php');
                 if ($go == "dates") include (ADMIN.'all_dates.admin.php');
+                if (($go == "vouchers") && (session_pref_enabled('prefsVouchers', 1))) include (ADMIN.'vouchers.admin.php');
 
             }
 

@@ -35,6 +35,8 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 	}
 	else $jPrefsCapJudges = NULL;
 
+	$jPrefsJudgeStats = (isset($_POST['jPrefsJudgeStats']) && ($_POST['jPrefsJudgeStats'] == "N")) ? "N" : "Y";
+
 	if (($action == "edit") || ($section == "setup")) {
 
 		// Empty the prefs session variable
@@ -49,7 +51,8 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 			'jPrefsRounds' => $jPrefsRounds,
 			'jPrefsBottleNum' => $jPrefsBottleNum,
 			'jPrefsCapStewards' => $jPrefsCapStewards,
-			'jPrefsCapJudges' => $jPrefsCapJudges
+			'jPrefsCapJudges' => $jPrefsCapJudges,
+			'jPrefsJudgeStats' => $jPrefsJudgeStats
 		);
 		$db_conn->where ('id', $id);
 		$result = $db_conn->update ($update_table, $data);
@@ -62,6 +65,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 		$data = array(
 			'prefsEval' => sterilize($_POST['prefsEval']),
 			'prefsDisplaySpecial' => sterilize($_POST['prefsDisplaySpecial']),
+			'prefsEvalAdminTools' => (isset($_POST['prefsEvalAdminTools'])) ? sterilize($_POST['prefsEvalAdminTools']) : 0,
 		);
 		$db_conn->where ('id', 1);
 		$result = $db_conn->update ($update_table, $data);

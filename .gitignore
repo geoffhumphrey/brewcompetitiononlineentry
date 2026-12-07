@@ -37,3 +37,8 @@ user_docs/*
 !user_docs/.gitkeep
 user_temp/*
 !user_temp/.gitkeep
+data/style_guidelines/source/*
+data/style_guidelines/extract_mead_2026.js
+data/style_guidelines/extract_nwcc_2026.js
+data/style_guidelines/verify_ba2026.js
+data/style_guidelines/backfill_guideline_sections.php

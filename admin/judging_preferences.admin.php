@@ -450,6 +450,40 @@ $(document).ready(function() {
         </div>
     </div>
 </div><!-- ./modal -->
+<div class="form-group">
+    <label for="prefsEvalAdminTools" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judging and Evaluation Tools</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <div class="input-group">
+            <label class="radio-inline">
+                <input type="radio" name="prefsEvalAdminTools" value="1" id="prefsEvalAdminTools_1" <?php if ((isset($_SESSION['prefsEvalAdminTools'])) && ($_SESSION['prefsEvalAdminTools'] == "1")) echo "CHECKED"; ?> /> Enable
+            </label>
+            <label class="radio-inline">
+                <input type="radio" name="prefsEvalAdminTools" value="0" id="prefsEvalAdminTools_0" <?php if ((!isset($_SESSION['prefsEvalAdminTools'])) || ($_SESSION['prefsEvalAdminTools'] == "0")) echo "CHECKED"; ?> /> Disable
+            </label>
+        </div>
+        <div id="helpBlock" class="help-block">When enabled, the following tools are available:
+            <ul>
+                <li>A <strong>Judging Progress</strong> dashboard (Admin &gt; Scoring &gt; Judging Progress) showing live per-table scoring progress, issue flags, and scoped score importing - a lightweight status board that complements the existing Manage Entry Evaluations screen.</li>
+                <li>A <strong>Judge Evaluation</strong> dashboard (Admin &gt; Scoring &gt; Judge Evaluation) where Admins can select a judge and see all of their submitted electronic scoresheets.</li>
+                <li>A <strong>Entrant and Category Placement Tracker</strong> (Admin &gt; Scoring &gt; Entrant/Category Tracker) where Admins can search and select entrants or categories to monitor BOS placement and judging status with live updates.</li> 
+            </ul>
+        </div>
+    </div>
+</div>
+<div class="form-group">
+    <label for="jPrefsJudgeStats" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judge Evaluation Analytics</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <div class="input-group">
+            <label class="radio-inline">
+                <input type="radio" name="jPrefsJudgeStats" value="Y" id="jPrefsJudgeStats_1" <?php if ((!isset($_SESSION['jPrefsJudgeStats'])) || ($_SESSION['jPrefsJudgeStats'] == "Y")) echo "CHECKED"; ?> /> Enable
+            </label>
+            <label class="radio-inline">
+                <input type="radio" name="jPrefsJudgeStats" value="N" id="jPrefsJudgeStats_0" <?php if ((isset($_SESSION['jPrefsJudgeStats'])) && ($_SESSION['jPrefsJudgeStats'] == "N")) echo "CHECKED"; ?> /> Disable
+            </label>
+        </div>
+        <span id="helpBlock" class="help-block">When enabled, a <strong>Judging Analytics</strong> report (Admin &gt; Scoring &gt; Judging Analytics) tracks each judge's average comment length and scoring time against the competition average - informational only, no judge-facing changes.</span>
+    </div>
+</div>
 </section>
 <div class="form-group">
     <label for="jPrefsCapJudges" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Judge Limit</label>

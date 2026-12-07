@@ -45,7 +45,10 @@ if (!check_setup($prefix."evaluation",$database)) {
     `evalFinalScore` smallint(5) DEFAULT NULL COMMENT 'final, agreed upon score',
     `evalMiniBOS` tinyint(1) DEFAULT NULL COMMENT '0=no; 1=yes',
     `evalPosition` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Position in flight - separated by comma',
-    `evalPlace` smallint(5) DEFAULT NULL COMMENT 'Place awarded'
+    `evalPlace` smallint(5) DEFAULT NULL COMMENT 'Place awarded',
+    `evalDraft` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'draft/autosave flag - excluded from scoring tallies.',
+    `evalComputedConsensus` decimal(4,1) DEFAULT NULL COMMENT 'System-computed average of judges scores - informational only, never overwrites evalFinalScore.',
+    `evalDurationSec` int(10) DEFAULT NULL COMMENT 'Seconds spent on initial scoresheet submission.'
   ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."evaluation");
   $result = $db_conn->rawQuery($updateSQL);
 
@@ -73,6 +76,15 @@ if (!check_update("jPrefsScoresheet", $prefix."judging_preferences")) {
   );
   $db_conn->where ('id', 1);
   $result = $db_conn->update ($update_table, $data);
+
+  unset($_SESSION['prefs'.$prefix_session]);
+
+}
+
+if (!check_update("jPrefsJudgeStats", $prefix."judging_preferences")) {
+
+  $sql = sprintf("ALTER TABLE `%s` ADD `jPrefsJudgeStats` CHAR(1) NULL DEFAULT 'Y';", $prefix."judging_preferences");
+  $result = $db_conn->rawQuery($sql);
 
   unset($_SESSION['prefs'.$prefix_session]);
 

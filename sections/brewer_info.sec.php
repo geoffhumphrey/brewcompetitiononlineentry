@@ -419,6 +419,15 @@ if ($show_judge_steward_fields) {
 		$account_display .= "</div>";
 	}
 
+	if ((!empty($row_brewer['brewerDietRestrictions'])) && ($row_brewer['brewerDietRestrictions'] != "None") && (($_SESSION['brewerJudge'] == "Y") || ($_SESSION['brewerSteward'] == "Y") || ($_SESSION['brewerStaff'] == "Y"))) {
+		$account_display .= "<div class=\"row bcoem-account-info\">";
+		$account_display .= sprintf("<div class=\"".$display_left_cols."\"><strong>%s</strong></div>", $label_diet_restrictions ?? "Dietary Restrictions");
+		$account_display .= "<div class=\"".$display_right_cols."\">";
+		$account_display .= "<em>".$row_brewer['brewerDietRestrictions']."</em>";
+		$account_display .= "</div>";
+		$account_display .= "</div>";
+	}
+
 	if ($_SESSION['brewerJudge'] == "Y") $account_display .= "<hr>";
 	$account_display .= "<div class=\"row bcoem-account-info\">";
 	$account_display .= sprintf("<div class=\"".$display_left_cols."\"><strong>%s</strong></div>",$label_judge);

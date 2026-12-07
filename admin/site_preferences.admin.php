@@ -2075,6 +2075,21 @@ if (isset($row_contest_info['contestEntryFeePassword'])) $contestEntryFeePasswor
     </div>
 </div>
 
+<div class="form-group">
+    <label for="prefsVouchers" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Vouchers (Entry-Fee Credits)</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <div class="input-group">
+            <label class="radio-inline">
+                <input type="radio" name="prefsVouchers" value="1" id="prefsVouchers_0" <?php if ($row_prefs['prefsVouchers'] == "1") echo "CHECKED"; ?> /> Enable
+            </label>
+            <label class="radio-inline">
+                <input type="radio" name="prefsVouchers" value="0" id="prefsVouchers_1" <?php if ($row_prefs['prefsVouchers'] == "0") echo "CHECKED"; elseif ($section == "step3") echo "CHECKED"; ?>/> Disable
+            </label>
+        </div>
+        <div class="help-block"><p>When enabled, admins can issue voucher codes worth one or more entry-fee credits. Brewers redeem a code into their own account, then spend one credit at a time to mark a single unpaid entry paid.</p><p>Separate from the Member Discount Password set on the Competition Info page - a credit always fully covers one entry, with no proportional/percentage math.</p></div>
+    </div>
+</div>
+
 <h4>Limits</h4>
 <div class="form-group">
     <label for="prefsEntryLimit" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Total Entry Limit &ndash; Paid/Unpaid</label>

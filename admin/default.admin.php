@@ -803,6 +803,18 @@ if ($recently_updated) {
                                 </div>
                             </div>
                             <?php } ?>
+                            <?php if (session_pref_enabled('prefsVouchers', 1)) { ?>
+                            <div class="row">
+                                <div class="col col-lg-4 col-md-4 col-sm-4 col-xs-12 small">
+                                    <strong>Vouchers</strong>
+                                </div>
+                                <div class="col col-lg-8 col-md-8 col-sm-8 col-xs-12 small">
+                                    <ul class="list-inline">
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=vouchers">Manage</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <?php } ?>
                             <div class="row">
                                 <div class="col col-lg-4 col-md-4 col-sm-4 col-xs-12 small">
                                     <strong>Participants</strong>
@@ -1355,14 +1367,24 @@ if ($recently_updated) {
                                     </ul>
                                 </div>
                             </div>
-                            <?php if (($_SESSION['prefsEval'] == 1) && ($_SESSION['userAdminObfuscate'] == 0)) { ?>
+                            <?php if ((session_pref_enabled('prefsEval', 1))  && (session_pref_enabled('userAdminObfuscate', 0))) { ?>
                             <div class="row">
                                <div class="col col-lg-4 col-md-4 col-sm-4 col-xs-12 small">
                                     <strong>Entry Evaluations</strong>
                                 </div>
                                 <div class="col col-lg-8 col-md-8 col-sm-8 col-xs-12 small">
-                                    <ul class="list-inline">
-                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin" data-toggle="tooltip" data-placement="top" title="Manage, View and Edit Judges' evaluations of received entries">Manage</a></li>
+                                    <ul class="list-unstyled">
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin" data-toggle="tooltip" data-placement="top" title="Manage, View and edit judges' evaluations of received entries.">Manage</a></li>
+                                        <?php if (session_pref_enabled('prefsEvalAdminTools', 1)) { ?>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=overview" data-toggle="tooltip" data-placement="top" title="Overview snapshot of judging session data.">Judging Progress</a></li>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=judge_view" data-toggle="tooltip" data-placement="top" title="Lists judges with electronic evaluations and loads evaluations for a selected judge.">Judge Evaluations</a></li>
+                                        <?php } ?>
+                                        <?php if (session_pref_enabled('jPrefsJudgeStats', 'Y')) { ?>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=judging_analytics" data-toggle="tooltip" data-placement="top" title="Per-judge comment length and scoring time averages.">Judge Evaluation Analytics</a></li>
+                                        <?php } ?>
+                                        <?php if (session_pref_enabled('prefsEvalAdminTools', 1)) { ?>
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=evaluation&amp;action=entrant_tracker" data-toggle="tooltip" data-placement="top" title="Search-and-select entrants or categories to monitor BOS placement and judging status with live updates.">Entrant/Category Placement Tracker</a></li>
+                                        <?php } ?>
                                     </ul> 
                                 </div>
                             </div>
@@ -1458,8 +1480,8 @@ if ($recently_updated) {
                                     <strong>Notes</strong>
                                 </div>
                                 <div class="col col-lg-8 col-md-8 col-sm-8 col-xs-12 small">
-                                    <ul class="list-inline">
-                                        <li><a data-fancybox data-type="iframe" data-fancybox data-type="iframe" class="modal-window-link hide-loader" href="<?php echo $base_url; ?>includes/output.inc.php?section=notes&amp;go=org_notes" data-toggle="tooltip" data-placement="top" title="A List of Notes Individual Judges Have Provided to the Organizer">Notes to Organizer</a></li>
+                                    <ul class="list-unstyled">
+                                        <li><a data-fancybox data-type="iframe" data-fancybox data-type="iframe" class="modal-window-link hide-loader" href="<?php echo $base_url; ?>includes/output.inc.php?section=notes&amp;go=org_notes" data-toggle="tooltip" data-placement="top" title="A List of Notes Individual Judges Have Provided to the Organizer">Notes to Organizer / Dietary Restrictions</a></li>
                                         <li><a data-fancybox data-type="iframe" data-fancybox data-type="iframe" class="modal-window-link hide-loader" href="<?php echo $base_url; ?>includes/output.inc.php?section=notes&amp;go=admin" data-toggle="tooltip" data-placement="top" title="Notes attached to individual entries for Admin and Staff use.">Admin and Staff Notes</a></li>
                                     </ul>
                                 </div>
@@ -2396,7 +2418,15 @@ if ($recently_updated) {
                                             <span style="margin-bottom: 10px;" class="hidden" id="purge-cust-status"></span>
                                             <span style="margin-bottom: 10px;" class="hidden" id="purge-cust-status-msg"></span>
                                         </div>
-                                        
+
+                                        <?php if (table_exists($prefix."voucher_redemptions")) { ?>
+                                        <li><a class="hide-loader" href="#" data-toggle="modal" data-target="#purgeVoucherData" data-tooltip="true" data-placement="top" title="Wipes voucher data only, not codes.">Voucher Data</a></li>
+                                        <div>
+                                            <span style="margin-bottom: 10px;" class="hidden" id="purge-voucher-status"></span>
+                                            <span style="margin-bottom: 10px;" class="hidden" id="purge-voucher-status-msg"></span>
+                                        </div>
+                                        <?php } ?>
+
                                         <li><a class="hide-loader" href="#" data-toggle="modal" data-target="#purgeAvailabilty">Entrant Availability</a></li>
                                         <div>
                                             <span style="margin-bottom: 10px;" class="hidden" id="purge-avail-status"></span>
@@ -2889,6 +2919,24 @@ if ($recently_updated) {
         <div class="modal-footer">
             <button type="button" class="btn btn-danger" data-dismiss="modal">Cancel</button>
             <button type="button" class="btn btn-success" data-dismiss="modal" onclick="purge_data('<?php echo $ajax_url; ?>','','custom','admin-dashboard','purge-cust');">Yes</button>
+        </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="purgeVoucherData" tabindex="-1" role="dialog" aria-labelledby="purgeVoucherDataLabel">
+    <div class="modal-dialog" role="document">
+    <div class="modal-content">
+        <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <h4 class="modal-title" id="purgeVoucherDataLabel">Please Confirm</h4>
+        </div>
+        <div class="modal-body">
+            <p>Are you sure you want to delete all voucher redemption and applied-credit history? This cannot be undone.</p>
+            <p>Voucher codes themselves are not affected - only redemption history and the record of which entries used a credit.</p>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-danger" data-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-success" data-dismiss="modal" onclick="purge_data('<?php echo $ajax_url; ?>','','voucher','admin-dashboard','purge-voucher');">Yes</button>
         </div>
         </div>
     </div>

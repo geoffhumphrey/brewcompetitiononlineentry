@@ -12,6 +12,7 @@ $config_html_purifier = HTMLPurifier_Config::createDefault();
 $purifier = new HTMLPurifier($config_html_purifier);
 $user_id = "";
 $brewerJudgeNotes = "";
+$brewerDietRestrictions = "";
 $brewerJudgeID = "";
 $brewerJudgeMead = "";
 $brewerJudgeCider = "";
@@ -133,6 +134,22 @@ if (isset($_POST['brewerJudgeExp'])) $brewerJudgeExp = sterilize($_POST['brewerJ
 if (isset($_POST['brewerJudgeNotes'])) {
     $brewerJudgeNotes = $purifier->purify($_POST['brewerJudgeNotes']);
 }
+
+// Authoritative on the brewerDietChoice radio, not just whatever text is
+// sitting in the (possibly hidden) textarea - a brewer who typed a
+// description, then switched back to "None", should actually save "None".
+if ((isset($_POST['brewerDietChoice'])) && ($_POST['brewerDietChoice'] == "yes") && (isset($_POST['brewerDietRestrictions'])) && (trim($_POST['brewerDietRestrictions']) !== "")) {
+    $brewerDietRestrictions = $purifier->purify(sterilize($_POST['brewerDietRestrictions']));
+}
+// Not a judge, steward, or staff member (per this same submission, not just
+// whatever the field happened to show) - this field doesn't apply to them
+// at all, so NULL rather than the real value "None", so an admin never
+// sees a false "no restrictions on file" flag for someone who simply isn't
+// in one of those three roles in the first place.
+elseif (($brewerJudge != "Y") && ($brewerSteward != "Y") && ($brewerStaff != "Y")) {
+    $brewerDietRestrictions = null;
+}
+else $brewerDietRestrictions = "None";
 
 if ((isset($_POST['brewerAssignment'])) && (!empty($_POST['brewerAssignment']))) {
 

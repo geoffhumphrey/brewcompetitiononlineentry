@@ -254,6 +254,20 @@ switch($section) {
 		elseif ($msg == "14") $output = sprintf("<strong>%s</strong>",$header_text_028);
 		elseif ($msg == "15") $output = sprintf("<strong>%s</strong>",$header_text_029);
 		elseif ($msg == "16") $output = sprintf("<strong>%s</strong>",$header_text_030);
+		// Vouchers (entry-fee credit codes) - unlike the fixed-lang-string
+		// codes above, 17/18 render whatever specific message
+		// process_vouchers.inc.php actually produced (credits added, or a
+		// specific validation failure) rather than one generic string per
+		// code - 15+ distinct voucher outcomes would mean 15+ new codes and
+		// lang-file entries in every language for what's inherently dynamic
+		// text. Deliberately NOT unset here - every other code in this
+		// switch re-derives $output from a msg number against fixed lang
+		// text, so refreshing a page that still has &msg=N in its URL just
+		// shows the same alert again; unsetting these two session values
+		// on first read would break that same refresh for voucher outcomes
+		// alone, leaving the alert box with its icon but blank text.
+		elseif ($msg == "17") $output = sprintf("<strong>%s</strong>",h($_SESSION['voucher_message'] ?? ''));
+		elseif ($msg == "18") $output = sprintf("<strong>%s</strong>",h(implode(" ", $_SESSION['voucher_errors'] ?? array())));
 		else $output = "";
 	break;
 
@@ -457,7 +471,7 @@ switch($section) {
 	break;
 
 	case "admin":
-		if ($action != "print") $header_output = $label_admin;
+		if ($action != "print") $header_output = "Administration";
 		else $header_output = h($_SESSION['contestName']);
 
 			switch($go) {
@@ -598,9 +612,22 @@ switch($section) {
 				$header_output .= ": Sessions";
 				break;
 
+				case "judging_analytics":
+				$header_output .= ": Judge Evaluation Analytics";
+				break;
+
+				case "vouchers":
+				$header_output .= ": Vouchers";
+				break;
+
+				
+
 				case "evaluation":
 				if ($action == "add") $header_output .= ": Add a Scoresheet";
 				elseif  ($action == "edit")  $header_output .= ": Edit Scoresheet";
+				elseif ($action == "overview") $header_output .= ": Judging Progress";
+				elseif ($action == "judge_view") $header_output .= ": Judge Evaluations";
+				elseif ($action == "entrant_tracker") $header_output .= ": Entrant/Category Placement Tracker";
 				else $header_output .= ": Entry Evaluations";
 				break;
 
