@@ -70,6 +70,16 @@ elseif ($overview_session_id > 0) {
 	);
 }
 
+// Unlike the "all sessions" loop above - which only pushes a section once it
+// already knows that session has tables, so an empty $overview_sections
+// there genuinely means "nothing anywhere" - the single-session branch
+// always pushes one section for the selected session, tables or not (it
+// needs to keep the session's own label even when empty). So the "no
+// tables" check below can't just test empty($overview_sections); it has to
+// total up the tables actually found, across however many sections exist.
+$overview_total_tables = 0;
+foreach ($overview_sections as $overview_section_count_check) $overview_total_tables += count($overview_section_count_check['tables']);
+
 $detail_url = $base_url."index.php?section=admin&amp;go=evaluation&amp;filter=default&amp;view=admin";
 
 $status_labels = array(
@@ -180,7 +190,7 @@ function eval_overview_status_badge($status, $status_labels) {
 	<div class="alert alert-warning">
 		<p><i class="fa fa-exclamation-circle"></i> No judging sessions have been defined yet.</p>
 	</div>
-<?php } elseif (empty($overview_sections)) { ?>
+<?php } elseif ($overview_total_tables == 0) { ?>
 	<div class="alert alert-warning">
 		<p><i class="fa fa-exclamation-circle"></i> No tables are assigned to <?php echo $overview_view_all ? "any judging session" : "this judging session"; ?>.</p>
 	</div>
@@ -400,7 +410,7 @@ function eval_overview_status_badge($status, $status_labels) {
 				evalImportTableId = null;
 				if (evalImportSessionId) {
 					evalImportScope = 'session';
-					scopeText = 'This judging session (' + evalImportSessionLabel + ') only';
+					scopeText = evalImportSessionLabel;
 				}
 				else evalImportScope = 'all';
 			}
@@ -429,6 +439,20 @@ function eval_overview_status_badge($status, $status_labels) {
 		// the shared function's own success/error branch finishes.
 		$('#import-scores').off('click').on('click', function() {
 			pollingPaused = true;
+
+			// admin_ajax.min.js's own default click handler (unbound above so this
+			// override can pass table/session scoping through) is what normally
+			// un-hides this status area and sets its "Loading..." state before
+			// calling import_scores() - that function itself never calls .show()
+			// on it, only toggles its class/text, so skipping this step means the
+			// result never becomes visible even though the import still runs.
+			$("#score-import-status").hide();
+			$("#import-scores-status-div").show();
+			$("#import-scores-status").html("Loading...");
+			$("#import-scores-status-div").attr("class", "alert alert-grey");
+			$("#import-scores-status-icon").attr("class", "fa fa-cog fa-spin text-grey");
+			$("#import-scores-status").attr("class", "text-grey small");
+
 			var extra_params = {};
 			if ((evalImportScope == 'table') && (evalImportTableId)) extra_params.table_id = evalImportTableId;
 			else if ((evalImportScope == 'session') && (evalImportSessionId)) extra_params.session_id = evalImportSessionId;

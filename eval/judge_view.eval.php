@@ -142,8 +142,7 @@ $detail_url = $base_url."index.php?section=admin&amp;go=evaluation&amp;filter=de
 				<td class="hidden-xs hidden-sm hidden-md"><?php echo h($submitted); ?></td>
 				<td class="hidden-xs hidden-sm hidden-md"><?php echo h($updated); ?></td>
 				<td class="hidden-print eval-judge-view-actions">
-					<a data-fancybox data-type="iframe" class="modal-window-link hide-loader" href="<?php echo $view_link; ?>" data-toggle="tooltip" title="View the generated scoresheet from the evaluation completed by <?php echo $judge_name_esc; ?>."><span class="fa-stack"><i class="fa fa-fw fa-square fa-stack-2x"></i><i class="fa fa-stack-1x fa-file-text fa-inverse"></i></span></a>
-					<a target="_blank" class="hide-loader" href="<?php echo $print_link; ?>" data-toggle="tooltip" title="Print the generated scoresheet from the evaluation completed by <?php echo $judge_name_esc; ?>."><i class="fa fa-fw fa-lg fa-file-text"></i></a>
+					<a data-fancybox data-type="iframe" class="modal-window-link hide-loader" href="<?php echo $view_link; ?>" data-toggle="tooltip" title="View the generated scoresheet from the evaluation completed by <?php echo $judge_name_esc; ?>."><span class="fa-stack"><i class="fa fa-fw fa-square fa-stack-2x"></i><i class="fa fa-stack-1x fa-file-text fa-inverse"></i></span></a> <a target="_blank" class="hide-loader" href="<?php echo $print_link; ?>" data-toggle="tooltip" title="Print the generated scoresheet from the evaluation completed by <?php echo $judge_name_esc; ?>."><i class="fa fa-fw fa-lg fa-file-text"></i></a>
 					<?php if ($row['is_draft']) { ?><a href="<?php echo $edit_link; ?>" data-toggle="tooltip" title="Continue/edit this draft evaluation for <?php echo $judge_name_esc; ?>."><i class="fa fa-fw fa-lg fa-pencil"></i></a><?php } ?>
 				</td>
 			</tr>

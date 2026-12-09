@@ -296,7 +296,7 @@ if ($section != "step5") {
 						$judge_places = "";
 						foreach ($places_earned as $places) {
 							$places_earned = explode("-",$places);
-							$judge_places .= display_place($places_earned[0],1).": Table ".$places_earned[1].", ";
+							$judge_places .= "<strong>".display_place($places_earned[0],1).":</strong> Table ".$places_earned[1]."<br>";
 						}
 						$judge_places = rtrim($judge_places,", ");
 					}
@@ -313,7 +313,7 @@ if ($section != "step5") {
 						foreach ($bos_co_brewer_entries as $bos_co_brewer_entry) {
 							if (strpos($bos_co_brewer_entry['brewCoBrewer'], $row_brewer['brewerLastName']) !== false) {
 								$bos_co_brewer_flag = TRUE;
-								$bos_co_brewer_matches[] = display_place($bos_co_brewer_entry['scorePlace'],1).": ".$bos_co_brewer_entry['brewName']." (Table ".$bos_co_brewer_entry['scoreTable'].", Entry #".sprintf("%06s",$bos_co_brewer_entry['id']).", Judging #".sprintf("%06s",$bos_co_brewer_entry['brewJudgingNumber']).") &ndash; co-brewer listed as &quot;".$bos_co_brewer_entry['brewCoBrewer']."&quot;";
+								$bos_co_brewer_matches[] = "<strong>".display_place($bos_co_brewer_entry['scorePlace'],1).":</strong> ".$bos_co_brewer_entry['brewName']." (Table ".$bos_co_brewer_entry['scoreTable'].", Entry #".sprintf("%06s",$bos_co_brewer_entry['id']).", Judging #".sprintf("%06s",$bos_co_brewer_entry['brewJudgingNumber']).")<br />Co-brewer(s) listed: ".$bos_co_brewer_entry['brewCoBrewer'];
 							}
 						}
 					}
@@ -418,7 +418,7 @@ if ($section != "step5") {
 				if ($filter == "bos") {
 					$output_datatables_body .= "<td>";
 					if (!empty($bos_judge_eligible)) $output_datatables_body .= $judge_places;
-					elseif ($bos_co_brewer_flag) $output_datatables_body .= "<span class=\"text-warning\"><i class=\"fa fas fa-exclamation-triangle\"></i> <strong>Possible Co-Brewer conflict.</strong> <small>Name match only &ndash; verify manually.</small><br>".implode("<br>", $bos_co_brewer_matches);
+					elseif ($bos_co_brewer_flag) $output_datatables_body .= "<span class=\"text-warning\"><i class=\"fa fas fa-exclamation-triangle\"></i> <strong>Possible Co-Brewer conflict.</strong> <small>Name match only &ndash; verify manually.</small><section style='margin-top:8px;'>".implode("<br>", $bos_co_brewer_matches)."</section>";
 					else $output_datatables_body .= "&nbsp;";
 					$output_datatables_body .= "</td>";
 				}
@@ -723,7 +723,7 @@ if ((($action == "add") || ($action == "edit")) || ($section == "step5")) {
 
 <?php if (($filter == "bos") && (!empty($bos_co_brewers))) { ?>
 <div class="alert alert-warning">
-	<strong>Co-Brewer Names Associated with BOS-Placing Entries:</strong> <?php echo implode(", ", $bos_co_brewers); ?>
+	<strong>Co-Brewer Names Associated with BOS-Placing Entries:</strong> <?php echo implode(" &bull; ", array_unique($bos_co_brewers)); ?>
 	<div class="small">Rows shaded yellow below are a candidate whose last name matches one of these names &ndash; verify manually before assigning, since this is a name match only, not a confirmed identity.</div>
 </div>
 <?php } ?>

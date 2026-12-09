@@ -1804,8 +1804,10 @@ if (!empty($on_the_fly_display)) $left_side .= $on_the_fly_display;
 <a name="top"></a>
 <div class="row">
 	<div class="col-xs-12 col-sm-6 col-md-9">
+		<?php if (session_pref_enabled('prefsEvalAdminTools', 1)) { ?>
 		<p><a class="btn btn-default" href="<?php echo $base_url."index.php?section=admin&amp;go=evaluation&amp;action=overview"; ?>"><span class="fa fa-chart-simple"></span> <?php echo $label_admin; ?>: Judging Progress</a></p>
-		<?php 
+		<?php } ?>
+		<?php
 		include (EVALS.'import_scores.eval.php');
 		echo $buttons_small_viewport;
 		echo $left_side;
