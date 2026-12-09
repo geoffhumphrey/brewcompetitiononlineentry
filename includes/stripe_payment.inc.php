@@ -1,19 +1,108 @@
 <?php
-/**
- * To integrate Stripe as a payment option for users,
- * admins must have access to an active Stripe account
- * and they must create a "product" with the price equal
- * to one entry.
- * 
- * In Site Preferences, provide:
- *  - API Keys
- *  - Entry fee "product"
- * 
- *  
- */
 
-$stripe_product_key = "price_1JeTKqFEb4Q4EIfcGkFprDuT";
-$stripe_api_key_public = "pk_test_51JeRMBFEb4Q4EIfcbdGOAB2mDe3KyqlqOXolpUg8XclmdTnfvdS7urt7oksjy34IPzSzCcDj9dLz46iCA2eE6naj00ODB9SsDj";
-$stripe_api_key_secret = "sk_test_51JeRMBFEb4Q4EIfcaszKf116MWtoMgF3Sn9r0MzwgAcZm794vyyZ8cAf7ftqyfXHnlfHwJOlHfm99i8mRvjWRYEw00e0umuBM2";
+function stripe_api_request($secret_key, $endpoint, $parameters, $idempotency_key = NULL) {
+	if (!function_exists('curl_init')) {
+		throw new RuntimeException("The PHP cURL extension is required for Stripe payments.");
+	}
+
+	$headers = array(
+		"Authorization: Bearer ".$secret_key,
+		"Content-Type: application/x-www-form-urlencoded"
+	);
+	if (!empty($idempotency_key)) $headers[] = "Idempotency-Key: ".$idempotency_key;
+
+	$curl = curl_init("https://api.stripe.com/v1/".$endpoint);
+	curl_setopt_array($curl, array(
+		CURLOPT_POST => TRUE,
+		CURLOPT_POSTFIELDS => http_build_query($parameters),
+		CURLOPT_RETURNTRANSFER => TRUE,
+		CURLOPT_CONNECTTIMEOUT => 10,
+		CURLOPT_TIMEOUT => 30,
+		CURLOPT_HTTPHEADER => $headers
+	));
+
+	$response = curl_exec($curl);
+	$http_status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+	if ($response === FALSE) {
+		$error = curl_error($curl);
+		curl_close($curl);
+		throw new RuntimeException("Stripe API request failed: ".$error);
+	}
+	curl_close($curl);
+
+	$result = json_decode($response, TRUE);
+	if (!is_array($result)) {
+		throw new RuntimeException("Stripe API returned an invalid response.");
+	}
+	if ($http_status < 200 || $http_status >= 300) {
+		$message = isset($result['error']['message']) ? $result['error']['message'] : "HTTP ".$http_status;
+		throw new RuntimeException("Stripe API request failed: ".$message);
+	}
+
+	return $result;
+}
+
+function stripe_currency_code($currency_code) {
+	$currency_code = strtoupper(trim($currency_code));
+	// BCOE&M's legacy currency label uses MXM; Stripe uses MXN.
+	if ($currency_code === "MXM") return "mxn";
+	return strtolower($currency_code);
+}
+
+function stripe_amount_minor_units($amount, $currency_code) {
+	if (!is_numeric($amount) || !is_finite((float) $amount) || (float) $amount <= 0) {
+		throw new InvalidArgumentException("The Stripe payment amount must be greater than zero.");
+	}
+
+	$multiplier = stripe_currency_multiplier($currency_code);
+
+	$raw_minor_units = (float) $amount * $multiplier;
+	$rounded_minor_units = round($raw_minor_units, 0, PHP_ROUND_HALF_UP);
+	if (abs($raw_minor_units - $rounded_minor_units) > 0.000001) {
+		throw new InvalidArgumentException("The Stripe payment amount has too many decimal places for the selected currency.");
+	}
+
+	$minor_units = (int) $rounded_minor_units;
+	if ($minor_units < 1) {
+		throw new InvalidArgumentException("The Stripe payment amount is below the minimum supported amount.");
+	}
+
+	return $minor_units;
+}
+
+function stripe_currency_multiplier($currency_code) {
+	$currency_code = strtoupper(trim($currency_code));
+	$zero_decimal_currencies = array("BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF");
+	$three_decimal_currencies = array("BHD", "JOD", "KWD", "OMR", "TND");
+
+	if (in_array($currency_code, $zero_decimal_currencies, TRUE)) $multiplier = 1;
+	elseif (in_array($currency_code, $three_decimal_currencies, TRUE)) $multiplier = 1000;
+	else $multiplier = 100;
+
+	return $multiplier;
+}
+
+function stripe_verify_webhook_signature($payload, $signature_header, $signing_secret) {
+	$timestamp = NULL;
+	$signatures = array();
+
+	foreach (explode(',', (string) $signature_header) as $part) {
+		$signature_parts = explode('=', trim($part), 2);
+		if (count($signature_parts) !== 2) continue;
+		if ($signature_parts[0] === 't' && $timestamp === NULL && ctype_digit($signature_parts[1])) {
+			$timestamp = (int) $signature_parts[1];
+		}
+		if ($signature_parts[0] === 'v1') $signatures[] = $signature_parts[1];
+	}
+
+	if ($timestamp === NULL || empty($signatures) || abs(time() - $timestamp) > 300) return FALSE;
+
+	$expected_signature = hash_hmac('sha256', $timestamp.'.'.$payload, $signing_secret);
+	foreach ($signatures as $signature) {
+		if (hash_equals($expected_signature, $signature)) return TRUE;
+	}
+
+	return FALSE;
+}
 
 ?>

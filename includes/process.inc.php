@@ -410,6 +410,9 @@ if (((isset($_SERVER['HTTP_REFERER'])) && ($referrer['host'] == $_SERVER['SERVER
 	
 	// Paypal IPN
 	elseif (($action == "paypal") && ($dbTable == "default")) include (PROCESS.'process_paypal.inc.php');
+
+	// Stripe Checkout session creation
+	elseif (($action == "stripe_checkout") && ($dbTable == "default")) include (PROCESS.'process_stripe.inc.php');
 	
 	// Updates to associated entry, acct registration, judge/steward registration, and judging dates
 	elseif (($action == "dates") && ($dbTable == "default")) include (PROCESS.'process_dates.inc.php');

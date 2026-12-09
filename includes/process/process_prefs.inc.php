@@ -452,8 +452,23 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 				'prefsPaypal' => sterilize($_POST['prefsPaypal']),
 				'prefsPaypalAccount' => blank_to_null(sterilize($_POST['prefsPaypalAccount'])),
 				'prefsPaypalIPN' => sterilize($_POST['prefsPaypalIPN']),
+				'prefsStripe' => sterilize($_POST['prefsStripe'] ?? 'N'),
 				'prefsTransFee' => sterilize($_POST['prefsTransFee'])
 			);
+
+			// Stripe credentials are encrypted like the SMTP password and never rendered
+			// back into the admin form. Blank fields leave any saved credentials unchanged.
+			$stripe_secret_key = trim($_POST['prefsStripeSecretKey'] ?? '');
+			$stripe_webhook_secret = trim($_POST['prefsStripeWebhookSecret'] ?? '');
+			$secretKey = base64_encode(bin2hex($password));
+			$nacl = base64_encode(bin2hex($server_root));
+
+			if ($stripe_secret_key !== '') {
+				$data_4['prefsStripeSecretKey'] = simpleEncrypt($stripe_secret_key, $secretKey, $nacl);
+			}
+			if ($stripe_webhook_secret !== '') {
+				$data_4['prefsStripeWebhookSecret'] = simpleEncrypt($stripe_webhook_secret, $secretKey, $nacl);
+			}
 			
 		}
 

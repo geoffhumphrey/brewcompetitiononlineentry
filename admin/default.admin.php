@@ -776,7 +776,7 @@ if ($recently_updated) {
                 <div id="dashboard-entries-participants" class="panel panel-default">
                     <div class="panel-heading">
                         <h4 class="panel-title">
-                            <a data-toggle="collapse" data-parent="#accordion" href="#collapseEntry">Entries<?php if ($_SESSION['prefsPaypalIPN'] == 1) echo ", Payments,";?> and Participants <a href="#" role="button" data-toggle="modal" data-target="#dashboard-help-modal-entries-participants"><span class="fa fa-sm fa-question-circle text-primary"></span></a><span class="fa fa-beer pull-right"></span></a>
+                            <a data-toggle="collapse" data-parent="#accordion" href="#collapseEntry">Entries<?php if (($_SESSION['prefsPaypalIPN'] == 1) || (($_SESSION['prefsStripe'] ?? "N") == "Y")) echo ", Payments,";?> and Participants <a href="#" role="button" data-toggle="modal" data-target="#dashboard-help-modal-entries-participants"><span class="fa fa-sm fa-question-circle text-primary"></span></a><span class="fa fa-beer pull-right"></span></a>
                         </h4>
                     </div>
                     <div id="collapseEntry" class="panel-collapse collapse">
@@ -791,7 +791,7 @@ if ($recently_updated) {
                                     </ul>
                                 </div>
                             </div>
-                            <?php if ($_SESSION['prefsPaypalIPN'] == 1) { ?>
+                            <?php if (($_SESSION['prefsPaypalIPN'] == 1) || (($_SESSION['prefsStripe'] ?? "N") == "Y")) { ?>
                             <div class="row">
                                 <div class="col col-lg-4 col-md-4 col-sm-4 col-xs-12 small">
                                     <strong>Payments</strong>

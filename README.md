@@ -21,7 +21,7 @@ The biggest challenges of organizing a homebrewing competition is knowing who ha
 - Collecting entry information from participants.
 - Major style guideline collections that ship with the app: BJCP 2026 (Mead), BJCP 2025 (Cider), BJCP 2021 (Beer), BJCP 2015 (Beer/Cider/Mead), Brewers Association (BA), Australian Amateur Brewing Championship (AABC), and Northwest Cider Cup (Cider only).
 - Admins can also create single custom styles or import full style sets customized to your competition's needs.
-- Facilitating online entry fee payments (via PayPal).
+- Facilitating online entry fee payments (via PayPal or Stripe Checkout).
 - Organizing and assigning participants as judges, stewards, and staff.
 - Defining tables/medal categories and flights and assigning judges and stewards to them.
 - Mobile entry check-in using [QR and/or barcodes](https://info.brewingcompetitions.com/barcode-check-in).
@@ -30,6 +30,8 @@ The biggest challenges of organizing a homebrewing competition is knowing who ha
 - 60+ reports for use before, during, and after judging.
 - 20+ data export options.
 - Custom modules for information/functionality unique to your competition.
+
+Stripe Checkout is configured under Site Preferences → Currency and Payment Preferences. Add a Stripe secret API key with "write" permission for the "Checkout Sessions" resource, and a webhook signing secret, then configure the shown webhook URL in Stripe with the `checkout.session.completed` event. Stripe confirms entry payments through the signed webhook and charges the entry balance without the PayPal-specific processing-fee surcharge.
 
 The best part: **BCOE&M is free and open-source**. Hundreds of competitions around the world have utilized BCOE&M since its [first release](https://info.brewingcompetitions.com/#release-notes) back in 2009.
 

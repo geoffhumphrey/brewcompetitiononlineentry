@@ -33,7 +33,7 @@ if ($totalRows_payments > 0) {
 			} );
 		} );
 	</script>
-<p class="lead"><?php echo h($_SESSION['contestName']).": PayPal Payments"; ?></p>
+<p class="lead"><?php echo h($_SESSION['contestName']).": Online Payments"; ?></p>
 <table class="table table-responsive table-striped table-bordered" id="sortable">
 <thead>
 	<tr>

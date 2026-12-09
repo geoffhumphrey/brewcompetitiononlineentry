@@ -47,6 +47,11 @@ $page_info7 = "";
 $return_entries = "";
 $entries = "";
 
+if (!empty($_SESSION['stripe_error'])) {
+	echo "<div class=\"alert alert-danger\">".h($_SESSION['stripe_error'])."</div>";
+	unset($_SESSION['stripe_error']);
+}
+
 $header1_0 .= "<a name=\"pay-fees\"></a><h2>".$label_pay."</h2>";
 
 $link_contacts = $base_url."#contact";
@@ -81,7 +86,7 @@ else {
 	else $primary_page_info .= sprintf("<small><span class=\"me-2 fa fa-fw fa-lg fa-info-circle text-primary-emphasis\"></span>%s <strong class=\"text-primary-emphasis\">%s</strong>.",$pay_text_008,$currency_symbol.number_format($total_entry_fees_user,2));
 	if ($total_to_pay_user == 0) $primary_page_info .= sprintf(" %s <strong class=\"text-success-emphasis\">%s</strong>",$pay_text_009,$currency_symbol.number_format($total_to_pay_user,2));
 	else $primary_page_info .= sprintf(" %s <strong class=\"text-primary-emphasis\">%s</strong>",$pay_text_009,$currency_symbol.number_format($total_to_pay_user,2));
-	if (($_SESSION['prefsTransFee'] == "Y") && ($total_to_pay_user > 0)) $primary_page_info .= "<strong><span class=\"text-primary-emphasis\">*</span></strong>";
+	if (($_SESSION['prefsPaypal'] == "Y") && ($_SESSION['prefsTransFee'] == "Y") && ($total_to_pay_user > 0)) $primary_page_info .= "<strong><span class=\"text-primary-emphasis\">*</span></strong>";
 	$primary_page_info .= ".</small></p>";
 
 	if (($total_not_paid == 0) || ($total_to_pay_user == 0)) $primary_page_info .= sprintf("<p class=\"lead\"><small><span class=\"me-1 fa fa-fw fa-lg fa-check-circle text-success-emphasis\"></span> %s</p></small></p>",$pay_text_010);
@@ -247,6 +252,15 @@ else {
 
 		} // end if ($_SESSION['prefsPaypal'] == "Y")
 
+		if (($_SESSION['prefsStripe'] ?? "N") == "Y") {
+			$header2_5 .= "<h3>Stripe <span class=\"fa fa-credit-card\"></span></h3>";
+			$page_info5 .= "<p>Pay your entry balance securely by card using Stripe Checkout. Stripe payments are charged the entry balance; the PayPal processing-fee setting does not apply.</p>";
+			$page_info5 .= "<form role=\"form\" action=\"".$base_url."includes/process.inc.php?section=pay&amp;action=stripe_checkout\" method=\"post\">";
+			$page_info5 .= "<input type=\"hidden\" name=\"user_session_token\" value=\"".h($_SESSION['user_session_token'] ?? '')."\">";
+			$page_info5 .= "<button type=\"submit\" class=\"btn btn-primary\"><span class=\"fa fa-credit-card\"></span> Pay with Stripe</button>";
+			$page_info5 .= "</form>";
+		}
+
 	}
 
 	if (($row_brewer['brewerDiscount'] != "Y") && ($_SESSION['contestEntryFeePassword'] != "") && ((($total_entry_fees_user > 0) && ($total_entry_fees_user != $total_paid_entry_fees_user)))) {
@@ -289,6 +303,8 @@ else {
 		echo $page_info3;
 		echo $header2_4;
 		echo $page_info4;
+		echo $header2_5;
+		echo $page_info5;
 		echo $header1_1;
 		echo $page_info1;
 		echo $header1_2;

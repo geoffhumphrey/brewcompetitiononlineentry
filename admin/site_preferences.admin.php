@@ -735,6 +735,7 @@ $(document).ready(function(){
 
     $("#helpBlock-payPalIPN1").hide();
     $("#paypal-payment").hide();
+    $("#stripe-payment").hide();
     $("#checks-payment").hide();
 
     <?php if ($row_prefs['prefsPaypal'] == "Y") { ?>
@@ -751,6 +752,15 @@ $(document).ready(function(){
             $("#paypal-payment").hide("fast");
             $("input[name='prefsPaypalAccount']").prop("required", false);
         }
+    });
+
+    <?php if (($row_prefs['prefsStripe'] ?? "N") == "Y") { ?>
+        $("#stripe-payment").show("fast");
+    <?php } ?>
+
+    $("input[name$='prefsStripe']").click(function() {
+        if ($(this).val() == "Y") $("#stripe-payment").show("fast");
+        else $("#stripe-payment").hide("fast");
     });
 
     <?php if ($row_prefs['prefsPaypalIPN'] == "1") { ?>
@@ -2552,11 +2562,46 @@ if ((strpos($section, "step") === FALSE) && ($row_style_type)) {
                 </div>
                 <div class="modal-body">
                     <p>Do you want participants paying via PayPal also pay the transaction fees?</p>
-                    <p>PayPal charges 3.49% of the total + $0.49 USD per transaction. Enabling this indicates that these transaction fees will be added to the entrant's total.</p>
+                    <p>PayPal charges 3.49% of the total + $0.49 USD per transaction. Enabling this indicates that these transaction fees will be added to the entrant's total. Stripe payments are charged the entry balance without a processing-fee surcharge.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-danger" data-dismiss="modal">Close</button>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="form-group">
+    <label for="prefsStripe" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Stripe for Payment</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <div class="input-group">
+            <label class="radio-inline">
+                <input type="radio" name="prefsStripe" value="Y" id="prefsStripe_0" <?php if (($row_prefs['prefsStripe'] ?? "N") == "Y") echo "CHECKED"; ?> />Enable
+            </label>
+            <label class="radio-inline">
+                <input type="radio" name="prefsStripe" value="N" id="prefsStripe_1" <?php if (($row_prefs['prefsStripe'] ?? "N") != "Y") echo "CHECKED"; ?> />Disable
+            </label>
+        </div>
+    </div>
+</div>
+<div id="stripe-payment">
+    <div class="form-group">
+        <label for="prefsStripeSecretKey" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Stripe Secret API Key</label>
+        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+            <input class="form-control" id="prefsStripeSecretKey" name="prefsStripeSecretKey" type="password" value="" autocomplete="new-password" placeholder="Leave blank to keep the saved key">
+            <div class="help-block">
+                <?php if (!empty($row_prefs['prefsStripeSecretKey'])) echo "A secret API key is saved. "; else echo "No secret API key is saved. "; ?>
+                Get the key from <a class="hide-loader" href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">Stripe API keys</a>. Use a test key while testing and a live key for production. The key must be configured with "write" permission for the Checkout Sessions resource.
+            </div>
+        </div>
+    </div>
+    <div class="form-group">
+        <label for="prefsStripeWebhookSecret" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Stripe Webhook Signing Secret</label>
+        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+            <input class="form-control" id="prefsStripeWebhookSecret" name="prefsStripeWebhookSecret" type="password" value="" autocomplete="new-password" placeholder="Leave blank to keep the saved secret">
+            <div class="help-block">
+                <?php if (!empty($row_prefs['prefsStripeWebhookSecret'])) echo "A webhook signing secret is saved. "; else echo "No webhook signing secret is saved. "; ?>
+                Configure a Stripe webhook for <strong><?php echo h($base_url); ?>stripe_webhook.php</strong> and enable the <code>checkout.session.completed</code> event. Payments are confirmed only after a valid signed webhook is received.
             </div>
         </div>
     </div>
