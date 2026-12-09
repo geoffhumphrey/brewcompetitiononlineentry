@@ -480,6 +480,7 @@ if ($totalRows_brewer > 0) {
 				$output_datatables_body .= "<td>";
 				$output_datatables_body .= "<a name='".$row_brewer['uid']."'></a>";
 				$output_datatables_body .= h($row_brewer['brewBrewerLastName']).", ".h($row_brewer['brewBrewerFirstName']);
+				if ($action != "print") $output_datatables_body .= "<br><small>".$row_brewer['brewerEmail']."</small>";
 				$output_datatables_body .= "</td>";
 			}
 
@@ -576,7 +577,10 @@ if ($totalRows_brewer > 0) {
 			$output_datatables_body .= $row_brewer['brewerLastName'].", ".$row_brewer['brewerFirstName'];
 			if (($dbTable == "default") && ($row_brewer['userLevel'] == 0)) $output_datatables_body .= " <i class=\"fa fa-sm fa-lock text-danger\"></i>";
 			elseif (($dbTable == "default") && ($row_brewer['userLevel'] == 1)) $output_datatables_body .= " <i class=\"fa fa-sm fa-lock text-warning\"></i>";
-			if ($action != "print") $output_datatables_body .= "<br><small>".$row_brewer['brewerCity'].", ".$row_brewer['brewerState']."</small>";
+			if ($action != "print") {
+				$output_datatables_body .= "<br><small>".$row_brewer['brewerEmail']."</small>";
+				$output_datatables_body .= "<br><small>".$row_brewer['brewerCity'].", ".$row_brewer['brewerState']."</small>";
+			}
 			$output_datatables_body .= "</td>";
 
 			$output_datatables_body .= "<td>";

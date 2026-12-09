@@ -920,7 +920,7 @@ if ($setup_free_access == TRUE) {
 			`sid` int(11) DEFAULT NULL COMMENT 'relational to special_best_info table',
 			`bid` int(11) DEFAULT NULL COMMENT 'relational to brewer table - bid row',
 			`eid` int(11) DEFAULT NULL COMMENT 'relational to brewing table - id (entry number)',
-			`sbd_place` int(11) DEFAULT NULL,
+			`sbd_place` varchar(3) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'place of entry as assigned by admin - matches judging_scores.scorePlace, HM is a valid literal value',
 			`sbd_comments` mediumtext COLLATE utf8mb4_unicode_ci,
 			PRIMARY KEY (`id`)
 			) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci;

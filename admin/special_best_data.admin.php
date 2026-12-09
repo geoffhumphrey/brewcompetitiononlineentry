@@ -138,9 +138,10 @@ if ($action == "add") {
 		<div class="col-lg-3 col-md-6 col-sm-8 col-xs-12">
 			<div class="input-group has-warning">
 				<!-- Input Here -->
-				<input class="form-control" id="sbd_place<?php echo $i; ?>" name="sbd_place<?php echo $i; ?>" type="number" value="">
+				<input class="form-control" id="sbd_place<?php echo $i; ?>" name="sbd_place<?php echo $i; ?>" type="text" value="">
 				<span class="input-group-addon" id="sbd_place<?php echo $i; ?>-2" data-tooltip="true" title="<?php echo $form_required_fields_02; ?>"><span class="fa fa-star"></span></span>
 			</div>
+			<div class="help-block">Enter a number (1 = 1st, 2 = 2nd, etc.), or <code>HM</code> for Honorable Mention.</div>
 		</div>
 	</div><!-- ./Form Group -->
 
@@ -175,6 +176,7 @@ if ($action == "add") {
 				<input class="form-control" id="sbd_place<?php if ($row_sbd)  echo $row_sbd['id']; ?>" name="sbd_place<?php  echo $row_sbd['id']; ?>" type="text" value="<?php if ($row_sbd) echo $row_sbd['sbd_place']; ?>">
 				<span class="input-group-addon" id="sbd_place<?php if ($row_sbd)  echo $row_sbd['id']; ?>-2" data-tooltip="true" title="<?php echo $form_required_fields_02; ?>"><span class="fa fa-star"></span></span>
 			</div>
+			<div class="help-block">Enter a number (1 = 1st, 2 = 2nd, etc.), or <code>HM</code> for Honorable Mention.</div>
 		</div>
 	</div><!-- ./Form Group -->
 
@@ -220,6 +222,7 @@ if ($action == "add") {
 				<input class="form-control" id="sbd_place<?php echo $random; ?>" name="sbd_place<?php echo $random; ?>" type="text" value="">
 				<span class="input-group-addon" id="sbd_place<?php echo $random; ?>-2" data-tooltip="true" title="<?php echo $form_required_fields_02; ?>"><span class="fa fa-star"></span></span>
 			</div>
+			<div class="help-block">Enter a number (1 = 1st, 2 = 2nd, etc.), or <code>HM</code> for Honorable Mention.</div>
 		</div>
 	</div><!-- ./Form Group -->
   <?php }

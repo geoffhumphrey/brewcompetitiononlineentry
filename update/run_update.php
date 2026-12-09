@@ -6197,6 +6197,20 @@ if (!check_update("evalDurationSec", $prefix."evaluation")) {
 
 }
 
+// sbd_place was int(11), which can only ever hold a number - widened to match
+// judging_scores.scorePlace's own varchar(3) exactly so a Custom Category winner
+// can be tagged the literal "HM" for Honorable Mention, same as the main scoring
+// system already allows. Unconditional (not check_update()-gated, which only
+// checks column existence, not type) - MODIFY COLUMN is harmless to re-run,
+// matching the brewStyleGroup/brewStyleVersion precedent above (v2.4.0).
+$sql = sprintf("ALTER TABLE `%s` MODIFY COLUMN `sbd_place` VARCHAR(3) COLLATE utf8mb4_unicode_ci DEFAULT NULL;", $prefix."special_best_data");
+$result = $db_conn->rawQuery($sql);
+if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Custom Category winners can now be designated &ldquo;HM&rdquo; (Honorable Mention) as their place, instead of only a number.</li>";
+else {
+	$v3300_update .= "<li class=\"text-danger\">The sbd_place column in the special_best_data table was NOT widened to allow &ldquo;HM&rdquo;.</li>";
+	$error_count++;
+}
+
 if (!$setup_running) $v3300_update .= "</ul>";
 
 $this_update_version_block = $versions['3.3.0.0'];

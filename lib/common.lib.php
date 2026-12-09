@@ -6763,6 +6763,11 @@ function place_heirarchy($place) {
 
 		case "5": return "1";
 			break;
+
+		// Literal "HM" (see display_place()'s own "5"/"HM" case) reveals in the same
+		// slide position legacy "5"-as-HM data already does.
+		case "HM": return "1";
+			break;
 	}
 }
 
