@@ -518,7 +518,7 @@ $header_text_022 = "Please enter a valid email address.";
 $header_text_023 = "CAPTCHA was not successful.";
 $header_text_024 = "The email addresses you entered do not match.";
 $header_text_025 = "The AHA number you entered is already in the system.";
-$header_text_026 = "Your online payment has been received and the transaction has been completed. Please note that you may need to wait a few minutes for the payment status to be updated here - be sure to refresh this page. You will receive a payment receipt via email from PayPal.";
+$header_text_026 = "Your online payment has been received and the transaction has been completed. Please note that you may need to wait a few minutes for the payment status to be updated here - be sure to refresh this page. You will receive a payment receipt via email from your payment provider.";
 $header_text_027 = "Please make sure to print the receipt and attach it to one of your entries as proof of payment.";
 $header_text_028 = "Your online payment was cancelled.";
 $header_text_029 = "The code has been verified.";
@@ -2336,6 +2336,7 @@ $voucher_text_003 = "Enter voucher code";
 $label_redemption_history = "Redemption History";
 $label_apply_voucher = "Apply Voucher Credit";
 $voucher_text_004 = "Do you wish to apply a voucher credit for this entry: %s?";
+$label_pay_with_stripe = "Pay with Stripe";
 
 
 /**

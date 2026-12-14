@@ -515,7 +515,7 @@ $header_text_022 = "Kérjük, adjon meg egy érvényes e-mail címet.";
 $header_text_023 = "A CAPTCHA sikertelen volt.";
 $header_text_024 = "A megadott e-mail címek nem egyeznek.";
 $header_text_025 = "A megadott AHA szám már szerepel a rendszerben.";
-$header_text_026 = "Az online fizetése beérkezett és a tranzakció befejeződött. Kérjük, vegye figyelembe, hogy a fizetési állapot frissítéséhez néhány percet várnia kell - győződjön meg róla, hogy frissíti ezt az oldalt. A PayPal-tól fizetési visszaigazolást fog kapni e-mailben.";
+$header_text_026 = "Az online fizetése beérkezett és a tranzakció befejeződött. Kérjük, vegye figyelembe, hogy a fizetési állapot frissítéséhez néhány percet várnia kell - győződjön meg róla, hogy frissíti ezt az oldalt. A fizetési szolgáltatójától fizetési visszaigazolást fog kapni e-mailben.";
 $header_text_027 = "Kérjük, nyomtassa ki a visszaigazolást és csatolja az egyik nevezéséhez a fizetés igazolásául.";
 $header_text_028 = "Az online fizetése visszavonásra került.";
 $header_text_029 = "A kód ellenőrzése megtörtént.";
@@ -2332,6 +2332,7 @@ $voucher_text_003 = "Adja meg a kupon kódot";
 $label_redemption_history = "Beváltási Előzmények";
 $label_apply_voucher = "Kupon Kredit Alkalmazása";
 $voucher_text_004 = "Szeretné alkalmazni a kupon kreditet ehhez a bejegyzéshez: %s?";
+$label_pay_with_stripe = "Fizetés Stripe-pal";
 
 
 /**

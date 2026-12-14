@@ -515,7 +515,7 @@ $header_text_022 = "Veuillez entrer une adresse e-mail valide.";
 $header_text_023 = "CAPTCHA n'a pas réussi.";
 $header_text_024 = "Les adresses e-mail que vous avez saisies ne correspondent pas.";
 $header_text_025 = "Le numéro AHA que vous avez saisi est déjà dans le système.";
-$header_text_026 = "Votre paiement en ligne a été reçu et la transaction a été terminée. Veuillez noter que vous devrez peut-être attendre quelques minutes pour que le statut du paiement soit mis à jour ici - assurez-vous de rafraîchir cette page ou d'accéder à votre liste de participations. Vous recevrez un reçu de paiement par e-mail de PayPal.";
+$header_text_026 = "Votre paiement en ligne a été reçu et la transaction a été terminée. Veuillez noter que vous devrez peut-être attendre quelques minutes pour que le statut du paiement soit mis à jour ici - assurez-vous de rafraîchir cette page ou d'accéder à votre liste de participations. Vous recevrez un reçu de paiement par e-mail de votre prestataire de paiement.";
 $header_text_027 = "Assurez-vous de bien imprimer le reçu et de le joindre à l'une de vos participations comme preuve de paiement.";
 $header_text_028 = "Votre paiement en ligne a été annulé.";
 $header_text_029 = "Le code a été vérifié.";
@@ -2351,6 +2351,7 @@ $voucher_text_003 = "Entrez le code du bon";
 $label_redemption_history = "Historique des Échanges";
 $label_apply_voucher = "Appliquer un Crédit de Bon";
 $voucher_text_004 = "Souhaitez-vous appliquer un crédit de bon à cette inscription : %s ?";
+$label_pay_with_stripe = "Payer avec Stripe";
 
 
 /**

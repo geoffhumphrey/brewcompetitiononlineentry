@@ -453,7 +453,9 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 				'prefsPaypalAccount' => blank_to_null(sterilize($_POST['prefsPaypalAccount'])),
 				'prefsPaypalIPN' => sterilize($_POST['prefsPaypalIPN']),
 				'prefsStripe' => sterilize($_POST['prefsStripe'] ?? 'N'),
-				'prefsTransFee' => sterilize($_POST['prefsTransFee'])
+				'prefsTransFee' => sterilize($_POST['prefsTransFee']),
+				'prefsTransFeePercentage' => blank_to_null(sterilize($_POST['prefsTransFeePercentage'] ?? '')),
+				'prefsTransFeeFixed' => blank_to_null(sterilize($_POST['prefsTransFeeFixed'] ?? ''))
 			);
 
 			// Stripe credentials are encrypted like the SMTP password and never rendered

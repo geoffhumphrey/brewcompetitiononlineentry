@@ -5,9 +5,17 @@ function stripe_api_request($secret_key, $endpoint, $parameters, $idempotency_ke
 		throw new RuntimeException("The PHP cURL extension is required for Stripe payments.");
 	}
 
+	// Pinned so an account-level default-API-version upgrade in the Stripe
+	// dashboard can't silently change a response/webhook field shape out from
+	// under this code - matches the version already confirmed working
+	// end-to-end against a real test Checkout session (2020-08-27). The
+	// webhook endpoint's own configured API version must be kept in sync with
+	// this value in the Stripe dashboard, since webhook payload shape follows
+	// the endpoint's version, not this header.
 	$headers = array(
 		"Authorization: Bearer ".$secret_key,
-		"Content-Type: application/x-www-form-urlencoded"
+		"Content-Type: application/x-www-form-urlencoded",
+		"Stripe-Version: 2020-08-27"
 	);
 	if (!empty($idempotency_key)) $headers[] = "Idempotency-Key: ".$idempotency_key;
 
@@ -18,7 +26,12 @@ function stripe_api_request($secret_key, $endpoint, $parameters, $idempotency_ke
 		CURLOPT_RETURNTRANSFER => TRUE,
 		CURLOPT_CONNECTTIMEOUT => 10,
 		CURLOPT_TIMEOUT => 30,
-		CURLOPT_HTTPHEADER => $headers
+		CURLOPT_HTTPHEADER => $headers,
+		// Explicit rather than relying on cURL's own defaults (already TRUE/2)
+		// - a later edit or an unusual host build could otherwise weaken TLS
+		// verification on this request without anyone noticing.
+		CURLOPT_SSL_VERIFYPEER => TRUE,
+		CURLOPT_SSL_VERIFYHOST => 2
 	));
 
 	$response = curl_exec($curl);

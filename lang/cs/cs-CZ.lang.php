@@ -499,7 +499,7 @@ $header_text_022 = "Prosím, zadejte platnou emailovou adresu.";
 $header_text_023 = "Neplatná CAPTCHA.";
 $header_text_024 = "Zadané emailové adresy se neshodují.";
 $header_text_025 = "Zadané číslo AHA se již používá.";
-$header_text_026 = "Vaše online platba byla přijata a transakce ukončena. Upozorňujeme, že to může pár minut trvat, než se stav vaší platby změní i u nás v systému - obnovte tuto stránku nebo si otevřete seznam vašich vzorků. Potvrzení platby obdržíte emailem od PayPalu.";
+$header_text_026 = "Vaše online platba byla přijata a transakce ukončena. Upozorňujeme, že to může pár minut trvat, než se stav vaší platby změní i u nás v systému - obnovte tuto stránku nebo si otevřete seznam vašich vzorků. Potvrzení platby obdržíte emailem od poskytovatele platby.";
 $header_text_027 = "Prosím, vytiskněte toto potvrzení a přiložte je k jednomu z vašich vzorků jako osvědčení o úhradě.";
 $header_text_028 = "Vaše online platba byla zrušena.";
 $header_text_029 = "Kód byl ověřen.";
@@ -2271,6 +2271,7 @@ $voucher_text_003 = "Zadejte kód poukazu";
 $label_redemption_history = "Historie Uplatnění";
 $label_apply_voucher = "Uplatnit Kredit Poukazu";
 $voucher_text_004 = "Chcete uplatnit kredit poukazu pro tento příspěvek: %s?";
+$label_pay_with_stripe = "Uhradit přes Stripe";
 
 
 /**

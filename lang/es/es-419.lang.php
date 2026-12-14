@@ -520,7 +520,7 @@ $header_text_022 = "Por favor, introduce una dirección de correo electrónico v
 $header_text_023 = "El CAPTCHA no se completó correctamente.";
 $header_text_024 = "Las direcciones de correo electrónico que ingresaste no coinciden.";
 $header_text_025 = "El número de AHA que ingresaste ya está en el sistema.";
-$header_text_026 = "Hemos recibido tu pago en línea y la transacción se ha completado. Ten en cuenta que puede que necesites esperar unos minutos para que el estado del pago se actualice aquí; asegúrate de actualizar esta página o acceder a tu lista de entradas. Recibirás un recibo de pago por correo electrónico de PayPal.";
+$header_text_026 = "Hemos recibido tu pago en línea y la transacción se ha completado. Ten en cuenta que puede que necesites esperar unos minutos para que el estado del pago se actualice aquí; asegúrate de actualizar esta página o acceder a tu lista de entradas. Recibirás un recibo de pago por correo electrónico de tu proveedor de pagos.";
 $header_text_027 = "Asegúrate de imprimir el recibo y adjuntarlo a una de tus entradas como comprobante de pago.";
 $header_text_028 = "Tu pago en línea ha sido cancelado.";
 $header_text_029 = "El código ha sido verificado.";
@@ -2350,6 +2350,7 @@ $voucher_text_003 = "Ingrese el código del vale";
 $label_redemption_history = "Historial de Redenciones";
 $label_apply_voucher = "Aplicar Crédito de Vale";
 $voucher_text_004 = "¿Desea aplicar un crédito de vale a esta inscripción: %s?";
+$label_pay_with_stripe = "Pagar con Stripe";
 
 
 /**

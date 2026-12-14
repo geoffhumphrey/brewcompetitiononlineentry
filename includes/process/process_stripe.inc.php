@@ -63,6 +63,19 @@ try {
 		throw new RuntimeException("There is no unpaid confirmed entry balance to pay.");
 	}
 
+	// Shared with PayPal's own surcharge in pub/pay.pub.php - when enabled, the
+	// entrant is charged the entry balance grossed up so the competition still
+	// nets the full amount after Stripe's own cut. brewPaid is still a flat
+	// paid/unpaid flag (same as PayPal's own confirmation path in
+	// includes/db/entries.db.php), so charging the grossed-up amount here
+	// doesn't need any corresponding change to how entries get marked paid.
+	$amount_charged = $amount_due;
+	if (($_SESSION['prefsTransFee'] ?? "N") == "Y") {
+		$trans_fee_percentage = ((float) ($_SESSION['prefsTransFeePercentage'] ?? 3.49)) / 100;
+		$trans_fee_fixed = (float) ($_SESSION['prefsTransFeeFixed'] ?? 0.49);
+		$amount_charged = round(($amount_due + $trans_fee_fixed) / (1 - $trans_fee_percentage), 2);
+	}
+
 	$entry_ids_string = implode("-", $entry_ids);
 	if (strlen($entry_ids_string) > 255) {
 		throw new RuntimeException("The unpaid entry list is too long to process as a single Stripe payment.");
@@ -73,14 +86,14 @@ try {
 		throw new RuntimeException("The configured payment currency is not supported.");
 	}
 	$currency_code = stripe_currency_code($currency_info[1]);
-	$amount_minor = stripe_amount_minor_units($amount_due, $currency_code);
+	$amount_minor = stripe_amount_minor_units($amount_charged, $currency_code);
 
 	$db_conn->where('uid', $uid);
 	$row_brewer_stripe = $db_conn->getOne($prefix."brewer", "brewerEmail,brewerFirstName,brewerLastName");
 	$checkout_parameters = array(
 		'mode' => 'payment',
 		'success_url' => $base_url."index.php?section=list&msg=13",
-		'cancel_url' => $base_url."index.php?section=pay&msg=14",
+		'cancel_url' => $base_url."index.php?section=list&msg=14",
 		'client_reference_id' => (string) $uid,
 		'line_items[0][price_data][currency]' => $currency_code,
 		'line_items[0][price_data][unit_amount]' => $amount_minor,
@@ -109,7 +122,7 @@ try {
 		'last_name' => $row_brewer_stripe['brewerLastName'] ?? '',
 		'item_name' => $_SESSION['contestName']." - Stripe entry payment",
 		'txn_id' => $txn_id,
-		'payment_gross' => number_format($amount_due, 2, '.', ''),
+		'payment_gross' => number_format($amount_charged, 2, '.', ''),
 		'currency_code' => strtoupper($currency_code),
 		'payment_status' => 'Pending',
 		'payment_entries' => $entry_ids_string,

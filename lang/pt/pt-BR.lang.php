@@ -514,7 +514,7 @@ $header_text_022 = "Favor inserir um endereço de email válido.";
 $header_text_023 = "CAPTCHA malsucedido.";
 $header_text_024 = "Os endereços de email inseridos não são iguais.";
 $header_text_025 = "The AHA number you entered is already in the system.";
-$header_text_026 = "O seu pagamento online foi recebido e a transação foi completada. Aguarde alguns minutos para que o status do pagamento seja atualizado aqui - atualize a página ou acesse a sua lista de amostras. Você receberá um recibo por email do PayPal.";
+$header_text_026 = "O seu pagamento online foi recebido e a transação foi completada. Aguarde alguns minutos para que o status do pagamento seja atualizado aqui - atualize a página ou acesse a sua lista de amostras. Você receberá um recibo por email do seu provedor de pagamento.";
 $header_text_027 = "Não esqueça de imprimir o recibo e anexar a uma das suas amostras como comprovante de pagamento.";
 $header_text_028 = "O seu pagamento online foi cancelado.";
 $header_text_029 = "O código foi verificado.";
@@ -2338,6 +2338,7 @@ $voucher_text_003 = "Digite o código do voucher";
 $label_redemption_history = "Histórico de Resgates";
 $label_apply_voucher = "Aplicar Crédito do Voucher";
 $voucher_text_004 = "Deseja aplicar um crédito de voucher a esta inscrição: %s?";
+$label_pay_with_stripe = "Pague com Stripe";
 
 
 /**

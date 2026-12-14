@@ -82,8 +82,7 @@ $versions = array(
 	"3.1.0.0" => 36,
 	"3.2.0.0" => 37,
 	"3.2.1.0" => 38,
-	"3.3.0.0" => 39,
-	"3.3.1.0" => 40
+	"3.3.0.0" => 39
 );
 
 $pre_update_version_index = $versions[$row_pv['version']];
@@ -6212,34 +6211,12 @@ else {
 	$error_count++;
 }
 
-if (!$setup_running) $v3300_update .= "</ul>";
-
-$this_update_version_block = $versions['3.3.0.0'];
-if (($pre_update_version_index < $this_update_version_block) || ($error_count > $error_count_before_v3300)) $output_run_update .= $v3300_update;
-
-/**
- * ----------------------------------------------- 3.3.1 ----------------------------------------------
- * Stripe Checkout payment preferences.
- */
-
-$error_count_before_v3310 = $error_count;
-$v3310_update = "";
-
-if ((!$setup_running) && (!$update_running)) {
-	$v3310_update .= "<p><strong>Version 3.3.1.0 Updates</strong></p>";
-}
-elseif ($update_running) {
-	$v3310_update .= "<h4>Version 3.3.1</h4>";
-}
-
-if (!$setup_running) $v3310_update .= "<ul>";
-
 if (!check_update("prefsStripe", $prefix."preferences")) {
 	$sql = sprintf("ALTER TABLE `%s` ADD `prefsStripe` CHAR(1) NULL DEFAULT 'N' AFTER `prefsPaypalIPN`;", $prefix."preferences");
 	$db_conn->rawQuery($sql);
-	if ($db_conn->getLastErrno() === 0) $v3310_update .= "<li>Added the Stripe payment preference.</li>";
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Stripe payment preference.</li>";
 	else {
-		$v3310_update .= "<li class=\"text-danger\">Stripe payment preference NOT added.</li>";
+		$v3300_update .= "<li class=\"text-danger\">Stripe payment preference NOT added.</li>";
 		$error_count++;
 	}
 }
@@ -6247,9 +6224,9 @@ if (!check_update("prefsStripe", $prefix."preferences")) {
 if (!check_update("prefsStripeSecretKey", $prefix."preferences")) {
 	$sql = sprintf("ALTER TABLE `%s` ADD `prefsStripeSecretKey` VARCHAR(2048) NULL DEFAULT NULL AFTER `prefsStripe`;", $prefix."preferences");
 	$db_conn->rawQuery($sql);
-	if ($db_conn->getLastErrno() === 0) $v3310_update .= "<li>Added secure storage for the Stripe API key.</li>";
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added secure storage for the Stripe API key.</li>";
 	else {
-		$v3310_update .= "<li class=\"text-danger\">Stripe API key storage NOT added.</li>";
+		$v3300_update .= "<li class=\"text-danger\">Stripe API key storage NOT added.</li>";
 		$error_count++;
 	}
 }
@@ -6257,17 +6234,43 @@ if (!check_update("prefsStripeSecretKey", $prefix."preferences")) {
 if (!check_update("prefsStripeWebhookSecret", $prefix."preferences")) {
 	$sql = sprintf("ALTER TABLE `%s` ADD `prefsStripeWebhookSecret` VARCHAR(2048) NULL DEFAULT NULL AFTER `prefsStripeSecretKey`;", $prefix."preferences");
 	$db_conn->rawQuery($sql);
-	if ($db_conn->getLastErrno() === 0) $v3310_update .= "<li>Added secure storage for the Stripe webhook signing secret.</li>";
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added secure storage for the Stripe webhook signing secret.</li>";
 	else {
-		$v3310_update .= "<li class=\"text-danger\">Stripe webhook signing secret storage NOT added.</li>";
+		$v3300_update .= "<li class=\"text-danger\">Stripe webhook signing secret storage NOT added.</li>";
 		$error_count++;
 	}
 }
 
-if (!$setup_running) $v3310_update .= "</ul>";
+// Seeded with PayPal's own previous USD-table rate (3.49% + $0.49) so an
+// upgrading install's entrant-facing surcharge amount doesn't silently
+// change the moment prefsTransFeePercentage/Fixed replace the old
+// per-currency $pp_fees_arr lookup - admins on another currency still need
+// to revisit Site Preferences and set their own rate.
+if (!check_update("prefsTransFeePercentage", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsTransFeePercentage` DECIMAL(5,2) NULL DEFAULT '3.49' AFTER `prefsTransFee`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the checkout processing-fee percentage preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Checkout processing-fee percentage preference NOT added.</li>";
+		$error_count++;
+	}
+}
 
-$this_update_version_block = $versions['3.3.1.0'];
-if (($pre_update_version_index < $this_update_version_block) || ($error_count > $error_count_before_v3310)) $output_run_update .= $v3310_update;
+if (!check_update("prefsTransFeeFixed", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsTransFeeFixed` DECIMAL(9,2) NULL DEFAULT '0.49' AFTER `prefsTransFeePercentage`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the checkout processing-fee fixed amount preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Checkout processing-fee fixed amount preference NOT added.</li>";
+		$error_count++;
+	}
+}
+
+if (!$setup_running) $v3300_update .= "</ul>";
+
+$this_update_version_block = $versions['3.3.0.0'];
+if (($pre_update_version_index < $this_update_version_block) || ($error_count > $error_count_before_v3300)) $output_run_update .= $v3300_update;
+
 
 /**
  * ---------------------------------------------------------------------------------------------------

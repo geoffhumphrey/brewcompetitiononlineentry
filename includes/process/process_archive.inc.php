@@ -516,6 +516,8 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				$_SESSION['prefsCheck'] = $row_prefs['prefsCheck'];
 				$_SESSION['prefsCheckPayee'] = $row_prefs['prefsCheckPayee'];
 				$_SESSION['prefsTransFee'] = $row_prefs['prefsTransFee'];
+				$_SESSION['prefsTransFeePercentage'] = $row_prefs['prefsTransFeePercentage'] ?? '3.49';
+				$_SESSION['prefsTransFeeFixed'] = $row_prefs['prefsTransFeeFixed'] ?? '0.49';
 				$_SESSION['prefsSponsors'] = $row_prefs['prefsSponsors'];
 				$_SESSION['prefsSponsorLogos'] = $row_prefs['prefsSponsorLogos'];
 				$_SESSION['prefsSelectedStyles'] = $row_prefs['prefsSelectedStyles'];

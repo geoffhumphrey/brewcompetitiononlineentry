@@ -2552,6 +2552,90 @@ if ((strpos($section, "step") === FALSE) && ($row_style_type)) {
             </div>
         </div>
     </div>
+    <?php
+        /**
+         * Suggested starting rate for the two fields below, used only when the
+         * admin hasn't already saved their own value - sourced from the retired
+         * $pp_fees_arr per-currency PayPal table (see pub/pay.pub.php), re-keyed
+         * by the logged-in Top-Level Admin's own brewerCountry (already in
+         * session - this page itself is only reachable by a Top-Level Admin,
+         * so no separate lookup is needed) rather than by currency, since the
+         * admin's account country is what actually determines their PayPal/
+         * Stripe rate. Multiple countries sharing one currency (the Eurozone
+         * especially) point at the same rate. Deliberately omits Turkey (PayPal
+         * ceased operations there in 2016) and South Korea (no verified
+         * domestic rate was ever found) - both fall through to the generic
+         * default, matching the old table's own omissions.
+         */
+        $trans_fee_country_suggestions = array(
+            "United States" => array('percentage' => 3.49, 'fixed_fee' => 0.49),
+            "Brazil" => array('percentage' => 4.79, 'fixed_fee' => 0.60),
+            "United Kingdom" => array('percentage' => 2.90, 'fixed_fee' => 0.30),
+            "Czech Republic" => array('percentage' => 3.40, 'fixed_fee' => 10.00),
+            "Australia" => array('percentage' => 2.90, 'fixed_fee' => 0.30),
+            "Canada" => array('percentage' => 2.90, 'fixed_fee' => 0.30),
+            "Hong Kong" => array('percentage' => 3.90, 'fixed_fee' => 2.35),
+            "New Zealand" => array('percentage' => 3.40, 'fixed_fee' => 0.45),
+            "Singapore" => array('percentage' => 3.90, 'fixed_fee' => 0.50),
+            "Taiwan" => array('percentage' => 3.49, 'fixed_fee' => 14.00),
+            "Hungary" => array('percentage' => 3.40, 'fixed_fee' => 90.00),
+            "Israel" => array('percentage' => 3.40, 'fixed_fee' => 1.20),
+            "Japan" => array('percentage' => 3.60, 'fixed_fee' => 40.00),
+            "Norway" => array('percentage' => 3.40, 'fixed_fee' => 2.80),
+            "Denmark" => array('percentage' => 3.40, 'fixed_fee' => 2.60),
+            "Malaysia" => array('percentage' => 3.90, 'fixed_fee' => 2.00),
+            "Mexico" => array('percentage' => 3.95, 'fixed_fee' => 4.00),
+            "Philippines" => array('percentage' => 3.40, 'fixed_fee' => 15.00),
+            "Poland" => array('percentage' => 2.90, 'fixed_fee' => 1.35),
+            "Russia" => array('percentage' => 3.49, 'fixed_fee' => 39.00),
+            "Sweden" => array('percentage' => 3.40, 'fixed_fee' => 3.25),
+            "Switzerland" => array('percentage' => 3.40, 'fixed_fee' => 0.55),
+            "Liechtenstein" => array('percentage' => 3.40, 'fixed_fee' => 0.55),
+            "Thailand" => array('percentage' => 3.90, 'fixed_fee' => 11.00),
+            "India" => array('percentage' => 4.40, 'fixed_fee' => 3.00),
+            "South Africa" => array('percentage' => 3.40, 'fixed_fee' => 0),
+        );
+        foreach (array("Austria","Belgium","Croatia","Cyprus","Estonia","Finland","France","Germany","Greece","Ireland","Italy","Latvia","Lithuania","Luxembourg","Malta","Netherlands","Portugal","Slovakia","Slovenia","Spain","Monaco","San Marino","Vatican City","Andorra") as $eurozone_country) {
+            $trans_fee_country_suggestions[$eurozone_country] = array('percentage' => 2.99, 'fixed_fee' => 0.39);
+        }
+
+        $trans_fee_suggested_percentage = 3.49;
+        $trans_fee_suggested_fixed = 0.49;
+        $trans_fee_suggestion_country = $_SESSION['brewerCountry'] ?? '';
+        if (array_key_exists($trans_fee_suggestion_country, $trans_fee_country_suggestions)) {
+            $trans_fee_suggested_percentage = $trans_fee_country_suggestions[$trans_fee_suggestion_country]['percentage'];
+            $trans_fee_suggested_fixed = $trans_fee_country_suggestions[$trans_fee_suggestion_country]['fixed_fee'];
+        }
+    ?>
+    <div class="form-group" id="trans-fee-rate">
+        <label for="prefsTransFeePercentage" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Checkout Fee Rate</label>
+        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+            <div class="row">
+                <div class="col-sm-6">
+                    <div class="input-group">
+                        <input class="form-control" id="prefsTransFeePercentage" name="prefsTransFeePercentage" type="number" step="0.01" min="0" max="100" value="<?php echo h($row_prefs['prefsTransFeePercentage'] ?? $trans_fee_suggested_percentage); ?>">
+                        <span class="input-group-addon">%</span>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="input-group">
+                        <span class="input-group-addon"><?php echo $currency_symbol; ?></span>
+                        <input class="form-control" id="prefsTransFeeFixed" name="prefsTransFeeFixed" type="number" step="0.01" min="0" value="<?php echo h($row_prefs['prefsTransFeeFixed'] ?? $trans_fee_suggested_fixed); ?>">
+                    </div>
+                </div>
+            </div>
+            <div class="help-block">
+                The percentage and fixed amount your payment processor(s) charge per transaction, used to calculate the surcharge passed to the entrant above. This varies by payment processor and country. Check your payment processors' documentation. <strong>These values will be applied to all payments, regardless of the processor</strong>.
+                <?php if (empty($row_prefs['prefsTransFeePercentage']) && empty($row_prefs['prefsTransFeeFixed'])) { ?>
+                    <?php if (array_key_exists($trans_fee_suggestion_country, $trans_fee_country_suggestions)) { ?>
+                        This is a suggested starting rate based on your account's country (<?php echo h($trans_fee_suggestion_country); ?>) - confirm it against your own PayPal/Stripe dashboard before relying on it.
+                    <?php } else { ?>
+                        This is a generic placeholder rate, not specific to your country - check your own PayPal/Stripe dashboard for your actual rate.
+                    <?php } ?>
+                <?php } ?>
+            </div>
+        </div>
+    </div>
     <!-- Modal -->
     <div class="modal fade" id="payPalFeeModal" tabindex="-1" role="dialog" aria-labelledby="payPalFeeModalLabel">
         <div class="modal-dialog" role="document">
@@ -2561,8 +2645,8 @@ if ((strpos($section, "step") === FALSE) && ($row_style_type)) {
                     <h4 class="modal-title" id="payPalFeeModalLabel">Entrant Pays Checkout Fees Info</h4>
                 </div>
                 <div class="modal-body">
-                    <p>Do you want participants paying via PayPal also pay the transaction fees?</p>
-                    <p>PayPal charges 3.49% of the total + $0.49 USD per transaction. Enabling this indicates that these transaction fees will be added to the entrant's total. Stripe payments are charged the entry balance without a processing-fee surcharge.</p>
+                    <p>Do you want participants paying online (via PayPal or Stripe) to also pay the processing fees?</p>
+                    <p>Enabling this adds the "Checkout Fee Rate" below to the entrant's total when they pay online. Your payment processor still takes this fee out of the full amount - this setting just makes the entrant cover it instead of your competition.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-danger" data-dismiss="modal">Close</button>
@@ -2590,8 +2674,8 @@ if ((strpos($section, "step") === FALSE) && ($row_style_type)) {
         <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
             <input class="form-control" id="prefsStripeSecretKey" name="prefsStripeSecretKey" type="password" value="" autocomplete="new-password" placeholder="Leave blank to keep the saved key">
             <div class="help-block">
-                <?php if (!empty($row_prefs['prefsStripeSecretKey'])) echo "A secret API key is saved. "; else echo "No secret API key is saved. "; ?>
-                Get the key from <a class="hide-loader" href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">Stripe API keys</a>. Use a test key while testing and a live key for production. The key must be configured with "write" permission for the Checkout Sessions resource.
+                <?php if (!empty($row_prefs['prefsStripeSecretKey'])) echo "<i class=\"fa fa-fw fa-check-circle text-success\"></i> <strong class=\"text-success\"> A secret API key is already saved.</strong>"; else echo "<i class=\"fa fa-fw fa-exclamation-circle text-warning\"></i> <strong class=\"text-warning\">No secret API key is saved.</strong> "; ?>
+                Get the key from your Stripe account's <a class="hide-loader" href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">API keys dashboard</a>. Create and use a test key while testing and a live key for production. The key must be configured with "write" permission for the Checkout Sessions resource.
             </div>
         </div>
     </div>
@@ -2600,8 +2684,8 @@ if ((strpos($section, "step") === FALSE) && ($row_style_type)) {
         <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
             <input class="form-control" id="prefsStripeWebhookSecret" name="prefsStripeWebhookSecret" type="password" value="" autocomplete="new-password" placeholder="Leave blank to keep the saved secret">
             <div class="help-block">
-                <?php if (!empty($row_prefs['prefsStripeWebhookSecret'])) echo "A webhook signing secret is saved. "; else echo "No webhook signing secret is saved. "; ?>
-                Configure a Stripe webhook for <strong><?php echo h($base_url); ?>stripe_webhook.php</strong> and enable the <code>checkout.session.completed</code> event. Payments are confirmed only after a valid signed webhook is received.
+                <p><?php if (!empty($row_prefs['prefsStripeWebhookSecret'])) echo "<i class=\"fa fa-fw fa-check-circle text-success\"></i> <strong class=\"text-success\">A webhook signing secret is already saved.</strong> Payments are confirmed only after a valid signed webhook is received. "; else echo "<i class=\"fa fa-fw fa-exclamation-circle text-warning\"></i> <strong class=\"text-warning\">No webhook signing secret is found.</strong> This is a critical component &ndash; payments can only be confirmed after a valid signed webhook is received. "; ?></p>
+                <p>Configure a Stripe webhook for <strong><?php echo h($base_url); ?>stripe_webhook.php</strong> and enable the <code>checkout.session.completed</code> event. Add the Webhook Signing Secret code here.</p>
             </div>
         </div>
     </div>

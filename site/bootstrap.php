@@ -219,6 +219,8 @@ if ($setup_success) {
 				'prefsCheck' => 'N',
 				'prefsCheckPayee' => NULL,
 				'prefsTransFee' => 'Y',
+				'prefsTransFeePercentage' => '3.49',
+				'prefsTransFeeFixed' => '0.49',
 				'prefsGoogleAccount' => '|',
 				'prefsSponsors' => 'N',
 				'prefsSponsorLogos' => 'N',
