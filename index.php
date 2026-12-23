@@ -32,23 +32,21 @@ header('Pragma: no-cache');
 /**
  * If setup was started but not completed, return to the next setup step.
  * Setup scripts need $setup_free_access. Without it, leave the site as is.
- * From step 3 on, setup needs the admin account created in step 1. Until
- * that user logs in, do not redirect or they could not reach the login form.
+ * Once the admin account exists (step 1), only redirect that user after
+ * they log in. Other visitors are not sent to setup, and the admin can
+ * still reach the login form.
  */
 
 if (($setup_free_access == TRUE) && ($section != "logout") && (isset($row_system['setup'])) && ($row_system['setup'] == 0) && ($row_system['version'] == $current_version)) {
 
     $setup_last_step = (int) $row_system['setup_last_step'];
 
-    if (($setup_last_step < 2) || (($setup_last_step < 8) && ($logged_in) && ($_SESSION['userLevel'] == 0))) {
+    if (($setup_last_step == 0) || (($setup_last_step < 8) && ($logged_in) && (isset($_SESSION['userLevel'])) && ($_SESSION['userLevel'] == 0))) {
 
         $redirect = $base_url."setup.php?section=step".($setup_last_step + 1);
 
-        if ($setup_last_step == 1) {
-            $db_conn->where('id', '1');
-            $row_user = $db_conn->getOne($prefix."users", "user_name");
-            $redirect .= "&go=".urlencode($row_user['user_name']);
-        }
+        // Step 2 adds the admin's details to the account named in "go"
+        if ($setup_last_step == 1) $redirect .= "&go=".urlencode($_SESSION['loginUsername']);
 
         $redirect .= "&msg=1";
         $redirect = prep_redirect_link($redirect);
