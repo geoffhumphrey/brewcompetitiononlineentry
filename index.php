@@ -29,6 +29,35 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Cache-Control: post-check=0, pre-check=0', false);
 header('Pragma: no-cache');
 
+/**
+ * If setup was started but not completed, return to the next setup step.
+ * Setup scripts need $setup_free_access. Without it, leave the site as is.
+ * Once the admin account exists (step 1), only redirect that user after
+ * they log in. Other visitors are not sent to setup, and the admin can
+ * still reach the login form.
+ */
+
+if (($setup_free_access == TRUE) && ($section != "logout") && (isset($row_system['setup'])) && ($row_system['setup'] == 0) && ($row_system['version'] == $current_version)) {
+
+    $setup_last_step = (int) $row_system['setup_last_step'];
+
+    if (($setup_last_step == 0) || (($setup_last_step < 8) && ($logged_in) && (isset($_SESSION['userLevel'])) && ($_SESSION['userLevel'] == 0))) {
+
+        $redirect = $base_url."setup.php?section=step".($setup_last_step + 1);
+
+        // Step 2 adds the admin's details to the account named in "go"
+        if ($setup_last_step == 1) $redirect .= "&go=".urlencode($_SESSION['loginUsername']);
+
+        $redirect .= "&msg=1";
+        $redirect = prep_redirect_link($redirect);
+        $redirect_go_to = sprintf("Location: %s", $redirect);
+        header($redirect_go_to);
+        exit();
+
+    }
+
+}
+
 // Good for 3.0.0+
 $account_pages = array("list","pay","brewer","user","brew","pay","evaluation");
 

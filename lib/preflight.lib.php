@@ -85,23 +85,6 @@ if ((!isset($_SESSION['currentVersion'])) || ((isset($_SESSION['currentVersion']
 		}
 
 		/**
-		 * Check if setup was completed successfully
-		 */
-		
-		if ((!isset($row_system['setup'])) || ($row_system['setup'] == 0)) {
-			$setup_last_step = isset($row_system['setup_last_step']) ? $row_system['setup_last_step'] : 0;
-			$setup_relocate = "Location: ".$base_url."setup.php?section=step".($setup_last_step+1);
-
-			if ($setup_last_step == 1) {
-				$db_conn->where('id', '1');
-				$row_user = $db_conn->getOne($prefix."users", "user_name");
-				$setup_relocate .= "&go=".$row_user['user_name'];
-			}
-
-			$setup_relocate .= "&msg=1";
-		}
-
-		/**
 		 * If the current version is the same as what is in 
 		 * the DB, trigger a force update if system version 
 		 * date in DB is prior to the current version date.
