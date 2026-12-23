@@ -117,11 +117,14 @@ if (isset($_SESSION['session_set_'.$prefix_session])) {
 			$token = openssl_random_pseudo_bytes(16);
 			$token = bin2hex($token);
 			
-			// Update the users table with token and the time token was generated
+			// Update the users table with the token. userTokenTime is deliberately NOT set here -
+			// if the Communications Center's send budget later defers this email, starting the
+			// 24-hour expiry clock now would hand the user an already-expired link by the time it
+			// arrives. It's set instead at the moment the email actually sends, below (verify_token()
+			// in lib/common.lib.php already treats a NULL userTokenTime as "not yet expired").
 			$update_table = $prefix."users";
 			$data = array(
-				'userToken' => $token,
-				'userTokenTime' => time()
+				'userToken' => $token
 			);
 			$db_conn->where ('id', $row_user_question[0]['id']);
 			$result = $db_conn->update ($update_table, $data);
@@ -193,6 +196,8 @@ if (isset($_SESSION['session_set_'.$prefix_session])) {
 				exit();
 				*/
 
+				$reset_mail_result = "sent";
+
 				if ($mail_use_smtp) {
 
 					// addAddress()/setFrom() validate their arguments and throw on a malformed
@@ -206,22 +211,32 @@ if (isset($_SESSION['session_set_'.$prefix_session])) {
 						$mail->setFrom($from_email, $from_name);
 						$mail->Subject = $subject;
 						$mail->Body = $message;
-						sendPHPMailerMessage($mail);
+						$reset_mail_result = sendPHPMailerMessage($mail, 0, null, array('action' => 'set_user_token_time', 'user_id' => $row_user_question[0]['id']));
 					} catch (\Exception $e) {
 						error_log("Email not sent: ".$e->getMessage());
+						$reset_mail_result = "failed";
 					}
 
 				}
 
-				// Fallback for password recovery only - attempt to email using mail() function
+				// Fallback for password recovery only - attempt to email using mail() function.
+				// There's no queue to defer into here, so the token clock starts immediately.
 				else {
 
 					$fallback_mail = mail($to_email_formatted, mime_encode_header_subject($subject), $message, $headers);
-					if (!$fallback_mail) $error_output .= "Sending email via the PHP mail() function failed. Contact the competition officials to reset your password.";
+					if (!$fallback_mail) {
+						$error_output .= "Sending email via the PHP mail() function failed. Contact the competition officials to reset your password.";
+						$reset_mail_result = "failed";
+					}
+					else {
+						$db_conn->where ('id', $row_user_question[0]['id']);
+						$db_conn->update ($prefix."users", array('userTokenTime' => time()));
+					}
 
 				}
 
-				echo sprintf("<p class=\"text-success\"><i class=\"fas fa-check-circle pe-2\"></i><strong>%s</strong>. %s %s</p>",$label_verified,$header_text_034,$header_text_116);
+				if ($reset_mail_result == "queued") echo sprintf("<p class=\"text-success\"><i class=\"fas fa-check-circle pe-2\"></i><strong>%s</strong>. %s</p>",$label_verified,$header_text_120);
+				else echo sprintf("<p class=\"text-success\"><i class=\"fas fa-check-circle pe-2\"></i><strong>%s</strong>. %s %s</p>",$label_verified,$header_text_034,$header_text_116);
 
 				unset($_SESSION['user_name_entered']);
 

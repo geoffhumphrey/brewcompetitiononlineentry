@@ -1167,6 +1167,7 @@ if (!$mail_use_smtp) $header_text_116 .= " <strong>Informujte soutěžního komi
 $header_text_117 = "Omlouváme se, tento účet byl dočasně uzamčen kvůli příliš mnoha neúspěšným pokusům o přihlášení.";
 $header_text_118 = "Zkuste to prosím znovu asi za %d minut, nebo kontaktujte administrátora soutěže pro pomoc.";
 $header_text_119 = "Účet byl odemčen.";
+$header_text_120 = "Odchozí e-mailový provoz je aktuálně vysoký, takže váš e-mail pro obnovení hesla byl zařazen do krátké fronty odesílání a brzy dorazí.";
 $alert_text_082 = "Jelikož jste se zaregistrovali jako degustátor nebo obsluha, nemáte dovoleno vkládat do vašeho účtu vzorky. Toto mohou činit pouze představitelé organizací.";
 $alert_text_083 = "Přidávání nebo úprava vzorků nejsou k dispozici.";
 $alert_text_084 = "Jako správce můžete přidat vzorky k účtu organizace pomocí položky &quot;Přidat vzorek pro...&quot; z rozbalovacího menu na stránce správy Vzorky a účastníci &gt; Správa vzorků.";

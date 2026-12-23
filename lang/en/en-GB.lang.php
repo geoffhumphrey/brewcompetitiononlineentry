@@ -1287,6 +1287,7 @@ if (!$mail_use_smtp) $header_text_116 .= " <strong>Inform the competition offici
 $header_text_117 = "Sorry, this account has been temporarily locked due to too many failed login attempts.";
 $header_text_118 = "Please try again in about %d minutes, or contact a competition administrator for help.";
 $header_text_119 = "The account has been unlocked.";
+$header_text_120 = "Outbound email volume is currently high, so your password reset email has been placed in a short send queue and will arrive shortly.";
 $alert_text_082 = "Since you signed up as a judge or steward, you are not allowed to add entries to your account. Only representatives of an organisation are able to add entries to their accounts.";
 $alert_text_083 = "Adding and editing of entries is not available.";
 $alert_text_084 = "As an Administrator, you can add an entry to an organisation's account by using the &quot;Add Entry For...&quot; dropdown menu on the Admin &gt; Entries and Participants &gt; Manage Entries page.";

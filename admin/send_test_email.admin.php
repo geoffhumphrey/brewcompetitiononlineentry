@@ -6,11 +6,18 @@ require_once (LIB.'process.lib.php');
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
-require (CLASSES.'phpmailer/src/Exception.php');
-require (CLASSES.'phpmailer/src/PHPMailer.php');
-require (CLASSES.'phpmailer/src/SMTP.php');
+require_once (CLASSES.'phpmailer/src/Exception.php');
+require_once (CLASSES.'phpmailer/src/PHPMailer.php');
+require_once (CLASSES.'phpmailer/src/SMTP.php');
 
-if (!HOSTED) {
+require_once (LIB.'email.lib.php');
+
+// Own SMTP credentials are preferred whenever present, even on HOSTED - mirrors
+// sendPHPMailerMessageDirect()'s own precedence, so this test accurately reflects what will
+// actually be used to send.
+$mail_use_own_smtp_test = mail_own_smtp_available();
+
+if ((!HOSTED) || ($mail_use_own_smtp_test)) {
     $secretKey = base64_encode(bin2hex($password));
     $nacl = base64_encode(bin2hex($server_root));
     $smtp_password = simpleDecrypt($_SESSION['prefsEmailPassword'], $secretKey, $nacl);
@@ -29,8 +36,8 @@ if ((isset($_SESSION['loginUsername'])) && ($_SESSION['userLevel'] < 2) && ($csr
     function send_test_message($mail,$smtp_password) {
 
         require (CONFIG.'config.php');
-        
-        if (HOSTED) {
+
+        if ((HOSTED) && (!mail_own_smtp_available())) {
             include(CONFIG.'config.mail.php');
         }
 
@@ -82,7 +89,7 @@ if ((isset($_SESSION['loginUsername'])) && ($_SESSION['userLevel'] < 2) && ($csr
     $message .= "<html>" . "\r\n";
     $message .= "<body>";
     
-    if (HOSTED) {
+    if ((HOSTED) && (!$mail_use_own_smtp_test)) {
         $message .= "<p>A request to send a test email to this address was made from the ".$from_name.".</p>";
         $message .= "<p>If you're reading this, emails are being generated successfully.</p>";
         $message .= "<p><small>Please do not reply to this email as it is automatically generated. The originating account is not active or monitored.</small></p>";

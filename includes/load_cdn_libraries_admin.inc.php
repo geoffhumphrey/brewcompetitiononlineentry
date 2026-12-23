@@ -34,7 +34,7 @@
 
 <?php if ((($section == "admin") || (strpos($section, 'step') !== FALSE)) && (in_array($go,$tinymce_load))) { ?>
     
-<?php if (ENABLE_MARKDOWN) { ?>
+<?php if ((ENABLE_MARKDOWN) && ($go != "communications")) { ?>
     <!-- Load Bootstrap Markdown Editor / https://github.com/inacho/bootstrap-markdown-editor -->
     <link rel="stylesheet" type="text/css" href="//cdnjs.cloudflare.com/ajax/libs/bootstrap-markdown-editor/2.0.2/css/bootstrap-markdown-editor.css">
     <script src="//cdnjs.cloudflare.com/ajax/libs/ace/1.1.3/ace.js"></script>
@@ -42,6 +42,10 @@
     <script src="//cdnjs.cloudflare.com/ajax/libs/bootstrap-markdown-editor/2.0.2/js/bootstrap-markdown-editor.js"></script>
   <?php } else { ?>
     <!-- Load TinyMCE / https://www.tinymce.com/ -->
+    <!-- Communications Center always lands here even when ENABLE_MARKDOWN is on:
+         its message body is sent as the literal HTML of an outbound email, and a
+         recipient's mail client won't render Markdown syntax, so that field needs
+         a real HTML WYSIWYG editor regardless of this install's markdown preference. -->
     <!-- 4.9.11 is the final 4.x release - EOL, no further patches ever coming.
          Deliberately not moved to 5+: that's a different UI/dialog architecture
          (new toolbar framework, new modal system, changed init config), and

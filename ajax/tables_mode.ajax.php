@@ -34,7 +34,13 @@ if ((isset($_SESSION['session_set_'.$prefix_session])) && (isset($_SESSION['logi
 // CSRF: require a same-origin Referer for this destructive, session-authenticated action.
 $referrer_ok = (isset($_SERVER['HTTP_REFERER'])) && (parse_url($_SERVER['HTTP_REFERER'], PHP_URL_HOST) === $_SERVER['SERVER_NAME']);
 
-if (($session_active) && ($_SESSION['userLevel'] <= 2) && ($referrer_ok)) {
+// Top-Level Admin only - matches admin/judging_tables.admin.php, which only ever shows the
+// Enable Planning/Competition Mode buttons calling this endpoint to userLevel==0 (that page
+// itself requires userLevel<=1 just to load). userLevel<=2 here was far too permissive: level
+// 2 is not "judging staff" - it's the standard public self-registration level
+// (includes/process/process_users_register.inc.php), so any logged-in competition entrant
+// could otherwise TRUNCATE judging_assignments/judging_flights/judging_tables directly.
+if (($session_active) && (isset($_SESSION['userLevel'])) && ($_SESSION['userLevel'] == 0) && ($referrer_ok)) {
 
 	if ($section == "enable-planning") {
 

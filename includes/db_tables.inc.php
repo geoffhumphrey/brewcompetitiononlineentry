@@ -54,6 +54,11 @@ if ($dbTable == "default") {
 	$voucher_codes_db_table = $prefix."voucher_codes";
 	$voucher_redemptions_db_table = $prefix."voucher_redemptions";
 	$voucher_entry_payments_db_table = $prefix."voucher_entry_payments";
+	// A communication belongs to one competition's correspondence, like entries/brewing - archived per-season.
+	$communications_db_table = $prefix."communications";
+	// The send queue/log are operational/transient and account-wide, like vouchers above - never suffixed.
+	$mail_queue_db_table = $prefix."mail_queue";
+	$mail_log_db_table = $prefix."mail_log";
 	}
 else {
 	$suffix = rtrim(get_suffix($dbTable), "_"); // HACK - could not isolate code where there's an extra "_"
@@ -85,6 +90,9 @@ else {
 	$voucher_codes_db_table = $prefix."voucher_codes";
 	$voucher_redemptions_db_table = $prefix."voucher_redemptions";
 	$voucher_entry_payments_db_table = $prefix."voucher_entry_payments";
+	$communications_db_table = $prefix."communications".$suffix;
+	$mail_queue_db_table = $prefix."mail_queue";
+	$mail_log_db_table = $prefix."mail_log";
 }
 
 $db_table_array = array(

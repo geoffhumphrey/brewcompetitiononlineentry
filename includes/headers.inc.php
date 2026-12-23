@@ -620,7 +620,9 @@ switch($section) {
 				$header_output .= ": Vouchers";
 				break;
 
-				
+				case "communications":
+				$header_output .= ": Communications Center";
+				break;
 
 				case "evaluation":
 				if ($action == "add") $header_output .= ": Add a Scoresheet";

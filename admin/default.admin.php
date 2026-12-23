@@ -31,6 +31,16 @@ if ($_SESSION['prefsEval'] == 1) {
     include(EVALS.'import_scores.eval.php');
 }
 
+// There's no cron/background-task mechanism anywhere in this codebase, so the mail_queue
+// drain (lib/email.lib.php's sendPHPMailerMessage()/includes/process/process_mail_queue.inc.php)
+// is piggybacked here, on the admin dashboard every top-level/admin user already loads - a
+// cheap no-op once the queue is empty. Also exposed as a repeat-safe endpoint
+// (ajax/drain_mail_queue.ajax.php) for admins who do have real server/task-scheduler cron.
+if (table_exists($prefix."mail_queue")) {
+    include_once (PROCESS.'process_mail_queue.inc.php');
+    drain_mail_queue();
+}
+
 $show_best = FALSE;
 if (($row_limits['prefsShowBestBrewer'] != 0) || ($row_limits['prefsShowBestClub'] != 0)) {
     if ($judging_started) $show_best = TRUE;
@@ -811,6 +821,18 @@ if ($recently_updated) {
                                 <div class="col col-lg-8 col-md-8 col-sm-8 col-xs-12 small">
                                     <ul class="list-inline">
                                         <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=vouchers">Manage</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <?php } ?>
+                            <?php if ((session_pref_enabled('prefsCommunications', 1)) && ($mail_use_own_smtp)) { ?>
+                            <div class="row">
+                                <div class="col col-lg-4 col-md-4 col-sm-4 col-xs-12 small">
+                                    <strong>Communications</strong>
+                                </div>
+                                <div class="col col-lg-8 col-md-8 col-sm-8 col-xs-12 small">
+                                    <ul class="list-inline">
+                                        <li><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=communications">Manage</a></li>
                                     </ul>
                                 </div>
                             </div>

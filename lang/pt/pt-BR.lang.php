@@ -1284,6 +1284,7 @@ if (!$mail_use_smtp) $header_text_116 .= " <strong>Informe ao responsável pela 
 $header_text_117 = "Desculpe, esta conta foi temporariamente bloqueada devido a muitas tentativas de login malsucedidas.";
 $header_text_118 = "Tente novamente em cerca de %d minutos ou entre em contato com um administrador da competição para obter ajuda.";
 $header_text_119 = "A conta foi desbloqueada.";
+$header_text_120 = "O volume de e-mails enviados está atualmente alto, portanto seu e-mail de redefinição de senha foi colocado em uma breve fila de envio e chegará em breve.";
 $alert_text_082 = "Desde que você se inscreveu como juiz ou assistente, você não tem permissão para adicionar amostras à sua conta. Apenas representantes de uma organização podem adicionar amostras às suas contas.";
 $alert_text_083 = "Adicionar e editar amostras não está disponível.";
 $alert_text_084 = "Como dministrador, você pode adicionar uma amostra à conta de uma organização usando o menu suspenso & quot; Adicionar amostra para ...&quot; na página Administração &gt; Entradas e participantes &gt; Gerenciar inscrições.";

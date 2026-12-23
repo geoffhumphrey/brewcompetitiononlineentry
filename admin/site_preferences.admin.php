@@ -6,6 +6,7 @@ if ((!isset($_SESSION['loginUsername'])) || ((isset($_SESSION['loginUsername']))
 }
 
 require_once (LIB.'styles_import.lib.php');
+require_once (LIB.'communications.lib.php');
 
 $style_set_dropdown = "";
 $style_set_description = "";
@@ -318,6 +319,7 @@ var email_sending_enable = "<?php echo h($row_prefs['prefsEmailSMTP']); ?>";
 var email_password_set = <?php echo !empty($row_prefs['prefsEmailPassword']) ? 'true' : 'false'; ?>;
 var email_disabled_all_creds = "<?php echo h($email_disabled_all_creds); ?>";
 var email_previous_no_creds = "<?php echo $email_previous_no_creds; ?>";
+var comm_center_enabled = <?php echo (($row_prefs['prefsCommunications'] ?? 0) == "1") ? 'true' : 'false'; ?>;
 
 $(document).ready(function(){
 
@@ -344,11 +346,15 @@ $(document).ready(function(){
     $('#send-test-email-show-button').hide();
     $("#enable-contact-form").hide();
     $("#contact-cc").hide();
-    
+    $("#comm-center-section").hide();
+
+    if (comm_center_enabled) $("#comm-center-section").show();
+
     if (email_sending_enable == 1) {
         $("#sending-email-options").show();
         $("#enable-contact-form").show();
         $("#contact-cc").show();
+        $("#comm-center-section").show();
         $("input[name='prefsEmailFrom']").prop("required", true);
         $("input[name='prefsEmailHost']").prop("required", true);
         $("input[name='prefsEmailUsername']").prop("required", true);
@@ -374,6 +380,7 @@ $(document).ready(function(){
             $("#sending-email-options").show("fast");
             $("#enable-contact-form").show("fast");
             $("#contact-cc").show("fast");
+            $("#comm-center-section").show("fast");
             $("#setWebsitePrefs").prop("disabled", false);
             $("input[name='prefsEmailFrom']").prop("required", true);
             $("input[name='prefsEmailHost']").prop("required", true);
@@ -388,6 +395,7 @@ $(document).ready(function(){
             $("#sending-email-options").hide("fast");
             $("#enable-contact-form").hide("fast");
             $("#contact-cc").hide("fast");
+            if (!comm_center_enabled) $("#comm-center-section").hide("fast");
             // $("#prefsContact_0").attr("checked", false);
             $("#setWebsitePrefs").prop("disabled", false);
             $("input[name='prefsEmailFrom']").prop("required", false);
@@ -1439,23 +1447,20 @@ $(document).ready(function(){
         <?php } ?>
         <div class="help-block">
         <?php if (HOSTED) { ?>
-            <p class="text-primary"><strong>If enabled, emails sent from your hosted installation will originate from the <?php echo h($_SESSION['prefsEmailFrom']); ?> address. This address is not monitored and all emails generated will contain a disclaimer stating as such.</strong></p>
-        <?php } else { ?>
-            <p class="text-primary"><strong>If enabled, you will need to provide a valid email address and associated information to send emails via the <a href="https://en.wikipedia.org/wiki/Simple_Mail_Transfer_Protocol" target="_blank">Simple Mail Transfer Protocol</a> (SMTP).</strong></p>
-            <p>See your webhost's or email service's documentation for the necessary settings to set up sending emails using SMTP. If you would like to use a Gmail email address, you'll need to set up Gmail SMTP. <a href="https://mailtrap.io/blog/gmail-smtp/#Step-1-Enabling-SMTP-in-Gmail-settings" target="_blank">This guide</a> will help you get the necessary settings.</p>
+            <p class="text-primary"><strong>If enabled without providing your own SMTP credentials below, emails sent from your hosted installation will originate from the <?php echo h($_SESSION['prefsEmailFrom']); ?> address. This address is not monitored and all emails generated will contain a disclaimer stating as such.</strong></p>
         <?php } ?>
+            <p class="text-primary"><strong>If enabled, you may optionally provide a valid email address and associated information to send emails via your own <a href="https://en.wikipedia.org/wiki/Simple_Mail_Transfer_Protocol" target="_blank">Simple Mail Transfer Protocol</a> (SMTP) account<?php if (HOSTED) echo ", instead of the shared default account above"; ?>.</strong><?php if (HOSTED) echo " Doing so is <strong>required</strong> to unlock the Communications Center further down this page - a hosted installation can never use the Communications Center against the shared default account, since bulk sending through it would affect deliverability for every other hosted competition."; ?></p>
+            <p>See your webhost's or email service's documentation for the necessary settings to set up sending emails using SMTP. If you would like to use a Gmail email address, you'll need to set up Gmail SMTP. <a href="https://mailtrap.io/blog/gmail-smtp/#Step-1-Enabling-SMTP-in-Gmail-settings" target="_blank">This guide</a> will help you get the necessary settings.</p>
         </div>
     </div>
 </div>
-<?php if (!HOSTED) { ?>
 <section id="sending-email-options">
     <div id="send-test-email-show-button" class="row">
         <label for="prefsEmailSMTP-port" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">SMTP Settings Test</label>
-        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12"> 
+        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
             <div class="input-group">
-                <a data-fancybox data-type="iframe" data-fancybox data-type="iframe" class="modal-window-link hide-loader btn btn-primary" href="<?php echo $base_url; ?>/admin/send_test_email.admin.php?csrf=<?php echo urlencode($_SESSION['user_session_token'] ?? ''); ?>"><?php if (HOSTED) echo "Send Test Email"; else echo "Test Current Email Sending Settings"; ?></a>  
+                <a data-fancybox data-type="iframe" data-fancybox data-type="iframe" class="modal-window-link hide-loader btn btn-primary" href="<?php echo $base_url; ?>/admin/send_test_email.admin.php?csrf=<?php echo urlencode($_SESSION['user_session_token'] ?? ''); ?>">Test Current Email Sending Settings</a>
             </div>
-            <?php if (!HOSTED) { ?>
             <div class="help-block">
                 <p>Send a test email to <?php echo h($_SESSION['user_name']); ?> using the current settings as reflected in the database:</p>
                 <ul class="small">
@@ -1467,7 +1472,6 @@ $(document).ready(function(){
                     <li><strong>Port:</strong> <?php echo $row_prefs['prefsEmailPort']; ?></li>
                 </ul>
             </div>
-            <?php } ?>
         </div>
     </div>
     <div class="form-group">
@@ -1557,7 +1561,6 @@ $(document).ready(function(){
             <div class="help-block">As outlined in your webhost's or email service's documentation. Port numbers will vary depending upon the encryption protocol - generally 25, 465, or 587.</div>
         </div>
     </div>
-<?php } // End if (!HOSTED); ?>
     <div class="form-group">
         <label for="prefsEmailRegConfirm" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Registration Confirmation Emails</label>
         <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
@@ -1572,11 +1575,10 @@ $(document).ready(function(){
             <div class="help-block">Do you want a system-generated confirmation email sent to all users upon registering their account information?</div>
         </div>
     </div>
-    <?php if (!HOSTED) { ?>
     <section id="send-test-email-show" class="row">
         <label for="prefsEmailSMTP-port" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">SMTP Settings Test</label>
-        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12"> 
-            <div class="input-group">            
+        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+            <div class="input-group">
                 <label class="radio-inline">
                     <input type="radio" name="send-test-email" value="1" id="send-test-email_1" /> Yes
                 </label>
@@ -1587,8 +1589,50 @@ $(document).ready(function(){
             <div class="help-block">After setting preferences, send a test email to <?php echo h($_SESSION['user_name']); ?> using the settings input above.</div>
         </div>
     </section>
-    <?php } ?>
 </section>
+<div id="comm-center-section">
+<h3>Communications Center</h3>
+<div class="form-group">
+    <label for="prefsCommunications" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Communications Center</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <?php if (!$mail_use_own_smtp) { ?>
+        <div class="alert alert-warning"><span class="fa fa-exclamation-triangle"></span> Provide your own SMTP credentials above (Allow BCOE&amp;M to Send Emails must be Enabled, with a Host, Username, Password, and Port all set) before the Communications Center can be enabled.<?php if (HOSTED) echo " A hosted installation can never enable it against the shared default account above."; ?></div>
+        <?php } ?>
+        <div class="input-group">
+            <label class="radio-inline">
+                <input type="radio" name="prefsCommunications" value="1" id="prefsCommunications_1" <?php if ($row_prefs['prefsCommunications'] == "1") echo "CHECKED"; ?> <?php if (!$mail_use_own_smtp) echo "disabled"; ?> /> Enable
+            </label>
+            <label class="radio-inline">
+                <input type="radio" name="prefsCommunications" value="0" id="prefsCommunications_0" <?php if (($row_prefs['prefsCommunications'] != "1") || (!$mail_use_own_smtp)) echo "CHECKED"; ?> /> Disable
+            </label>
+        </div>
+        <div class="help-block"><p>When enabled, Top-Level Admins and Admins can compose and send email to individuals or predefined groups (Judges, Stewards, Staff, Participants, etc.) from Admin &gt; Communications. To prevent the application from being abused to blast bulk email, <strong>every</strong> outbound email the competition sends - not just Communications Center sends - is limited by the account-wide caps below, since only one real SMTP account is ever in play at a time.</p></div>
+    </div>
+</div>
+<div class="form-group">
+    <label for="prefsCommSendLimitHourly" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Hourly Send Limit</label>
+    <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+        <input class="form-control" id="prefsCommSendLimitHourly" name="prefsCommSendLimitHourly" type="number" min="1" max="<?php echo COMM_SEND_LIMIT_HOURLY_MAX; ?>" value="<?php if (!empty($row_prefs['prefsCommSendLimitHourly'])) echo (int)$row_prefs['prefsCommSendLimitHourly']; ?>" placeholder="e.g. 100" <?php if (!$mail_use_own_smtp) echo "disabled"; ?>>
+        <div class="help-block">Maximum emails sent in any rolling 60-minute window, capped at <?php echo COMM_SEND_LIMIT_HOURLY_MAX; ?>. Required to enable the Communications Center - there is no unlimited option.</div>
+    </div>
+</div>
+<div class="form-group">
+    <label for="prefsCommSendLimitDaily" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Daily Send Limit</label>
+    <div class="col-lg-3 col-md-4 col-sm-4 col-xs-12">
+        <input class="form-control" id="prefsCommSendLimitDaily" name="prefsCommSendLimitDaily" type="number" min="1" max="<?php echo COMM_SEND_LIMIT_DAILY_MAX; ?>" value="<?php if (!empty($row_prefs['prefsCommSendLimitDaily'])) echo (int)$row_prefs['prefsCommSendLimitDaily']; ?>" placeholder="e.g. 500" <?php if (!$mail_use_own_smtp) echo "disabled"; ?>>
+        <div class="help-block">Maximum emails sent in any rolling 24-hour window, capped at <?php echo COMM_SEND_LIMIT_DAILY_MAX; ?>. Required to enable the Communications Center - there is no unlimited option.</div>
+    </div>
+</div>
+<?php if (($row_prefs['prefsCommunications'] == "1") && ($mail_use_own_smtp)) { ?>
+<div class="form-group">
+    <label class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Scheduled Draining</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <div class="help-block"><p>Queued email (sends deferred past the limits above) drains automatically whenever a Top-Level Admin or Admin loads the dashboard. If your host offers real scheduled tasks/cron, you can instead (or additionally) have it request the following URL on a regular interval, e.g. every 5 minutes:</p>
+        <p><code><?php echo h($base_url."ajax/drain_mail_queue.ajax.php?token=".mail_queue_drain_token()); ?></code></p></div>
+    </div>
+</div>
+<?php } ?>
+</div>
 <h3>Contact Display</h3>
     <div class="form-group">
         <label for="prefsContact" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Contact Form</label>

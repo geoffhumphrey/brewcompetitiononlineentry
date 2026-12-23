@@ -35,8 +35,16 @@ if (!isset($default_to)) $default_to = "nosend";
 
 $mail_use_smtp = FALSE;
 if (HOSTED) $mail_use_smtp = TRUE;
-elseif (isset($_SESSION['prefsEmailSMTP'])) { 
+elseif (isset($_SESSION['prefsEmailSMTP'])) {
     if (($_SESSION['prefsEmailSMTP'] == 1) && (!empty($_SESSION['prefsEmailHost'])) && (!empty($_SESSION['prefsEmailFrom'])) && (!empty($_SESSION['prefsEmailUsername'])) && (!empty($_SESSION['prefsEmailPassword'])) && (!empty($_SESSION['prefsEmailPort']))) $mail_use_smtp = TRUE;
+}
+
+// The Communications Center requires the admin's own real SMTP account, never HOSTED's shared
+// default - deliberately ignores HOSTED (unlike $mail_use_smtp above), since enabling bulk sends
+// for every hosted customer against one shared account would multiply volume through it for everyone.
+$mail_use_own_smtp = FALSE;
+if ((isset($_SESSION['prefsEmailSMTP'])) && ($_SESSION['prefsEmailSMTP'] == 1) && (!empty($_SESSION['prefsEmailHost'])) && (!empty($_SESSION['prefsEmailFrom'])) && (!empty($_SESSION['prefsEmailUsername'])) && (!empty($_SESSION['prefsEmailPassword'])) && (!empty($_SESSION['prefsEmailPort']))) {
+	$mail_use_own_smtp = TRUE;
 }
 
 // Set timezone as Europe/London just in case
@@ -162,6 +170,9 @@ if (((isset($_SERVER['HTTP_REFERER'])) && ($referrer['host'] == $_SERVER['SERVER
 	$voucher_codes_db_table = $prefix."voucher_codes";
 	$voucher_redemptions_db_table = $prefix."voucher_redemptions";
 	$voucher_entry_payments_db_table = $prefix."voucher_entry_payments";
+	$communications_db_table = $prefix."communications";
+	$mail_queue_db_table = $prefix."mail_queue";
+	$mail_log_db_table = $prefix."mail_log";
 
 	// --------------------------- // -------------------------------- //
 
@@ -407,7 +418,10 @@ if (((isset($_SERVER['HTTP_REFERER'])) && ($referrer['host'] == $_SERVER['SERVER
 
 	// Email functions
 	elseif (($action == "email") && ($dbTable == "default")) include (PROCESS.'process_email.inc.php');
-	
+
+	// Communications Center - compose/save-draft/send/delete (see admin/communications.admin.php)
+	elseif (($action == "communications") && ($dbTable == "default")) include (PROCESS.'process_communications.inc.php');
+
 	// Paypal IPN
 	elseif (($action == "paypal") && ($dbTable == "default")) include (PROCESS.'process_paypal.inc.php');
 

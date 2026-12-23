@@ -329,10 +329,46 @@ if (($session_active) && ($_SESSION['userLevel'] <= 2) && ($referrer_ok)) {
 		}
 
 		if (($go == "evalPlace") || ($go == "evalMiniBOS")) {
-			$update_table = $prefix.$action;
-			$db_conn->where ('eid', $id);
-			if ($db_conn->update ($update_table, $data)) $status = 1;
-			else $error_type = 3; // SQL error
+
+			// Both controls are rendered on the dashboard ONLY inside the "HJ" (Head
+			// Judge)-gated block for the entry's OWN table (see
+			// eval/judging_dashboard.eval.php) - that check is purely client-side, so
+			// any judge/steward/staff (userLevel 2, already let into this whole
+			// action=="evaluation" branch above) could otherwise hit this endpoint
+			// directly for any eid and set medal placements for a table they don't
+			// head-judge. Re-verify the same role here, exempting userLevel <= 1
+			// (Top-Level Admin/Admin) the same way eval/db.eval.php's $eval_is_staff
+			// exempts them from the analogous view-access check.
+			$eval_place_authorized = ($_SESSION['userLevel'] <= 1);
+
+			if (!$eval_place_authorized) {
+
+				$db_conn->where('eid', $id);
+				$db_conn->where('evalTable', NULL, 'IS NOT');
+				$row_eval_table = $db_conn->getOne($prefix."evaluation", "evalTable");
+
+				if (!empty($row_eval_table['evalTable'])) {
+					$db_conn->where('bid', $_SESSION['user_id']);
+					$db_conn->where('assignTable', $row_eval_table['evalTable']);
+					$db_conn->where('assignment', 'J');
+					$db_conn->where('assignRoles', '%HJ%', 'LIKE');
+					$row_hj_check = $db_conn->getOne($prefix."judging_assignments", "id");
+					$eval_place_authorized = !empty($row_hj_check);
+				}
+
+			}
+
+			if (!$eval_place_authorized) {
+				$error_type = 2; // not authorized
+			}
+
+			else {
+				$update_table = $prefix.$action;
+				$db_conn->where ('eid', $id);
+				if ($db_conn->update ($update_table, $data)) $status = 1;
+				else $error_type = 3; // SQL error
+			}
+
 		}
 
 	} // end if ($action == "evaluation")

@@ -6266,6 +6266,144 @@ if (!check_update("prefsTransFeeFixed", $prefix."preferences")) {
 	}
 }
 
+if (!check_update("prefsCommunications", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsCommunications` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Enable the Communications Center. Requires the admin''s own SMTP credentials; never usable on HOSTED''s shared default account.' AFTER `prefsVouchers`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications Center preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications Center preference column NOT added to the preferences table.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("prefsCommSendLimitHourly", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsCommSendLimitHourly` INT(11) NULL DEFAULT NULL COMMENT 'Account-wide outbound email cap per rolling hour, clamped to COMM_SEND_LIMIT_HOURLY_MAX. NULL = Communications Center unavailable.' AFTER `prefsCommunications`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications Center hourly send-limit preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications Center hourly send-limit column NOT added to the preferences table.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("prefsCommSendLimitDaily", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsCommSendLimitDaily` INT(11) NULL DEFAULT NULL COMMENT 'Account-wide outbound email cap per rolling day, clamped to COMM_SEND_LIMIT_DAILY_MAX. NULL = Communications Center unavailable.' AFTER `prefsCommSendLimitHourly`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications Center daily send-limit preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications Center daily send-limit column NOT added to the preferences table.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_setup($prefix."communications", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`comm_title` varchar(250) COLLATE utf8mb4_unicode_ci NOT NULL,
+		`comm_reply_to` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Optional Reply-To override email address; falls back to the From address when blank',
+		`comm_audience` text COLLATE utf8mb4_unicode_ci COMMENT 'JSON: draft-stage selection criteria (group keys / individual ids), not yet resolved',
+		`comm_recipients` text COLLATE utf8mb4_unicode_ci COMMENT 'JSON: [{id,name,email,type}] frozen snapshot, written only at Send time',
+		`comm_message` text COLLATE utf8mb4_unicode_ci COMMENT 'HTMLPurifier-sanitized TinyMCE body',
+		`comm_signature` text COLLATE utf8mb4_unicode_ci COMMENT 'HTMLPurifier-sanitized TinyMCE signature; appended last, after all auto-append content blocks',
+		`comm_blocks` text COLLATE utf8mb4_unicode_ci COMMENT 'JSON array of selected auto-append block keys, e.g. [\"entries\",\"results\"]',
+		`comm_send_mode` enum('individual','bcc') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'individual',
+		`comm_draft` tinyint(1) NOT NULL DEFAULT 1,
+		`comm_date` int(11) NOT NULL COMMENT 'Created/last-edited timestamp',
+		`comm_in_process` tinyint(1) NOT NULL DEFAULT 0,
+		`comm_in_process_count` int(11) NOT NULL DEFAULT 0 COMMENT 'Cumulative sent',
+		`comm_in_process_remaining` int(11) NOT NULL DEFAULT 0,
+		`comm_in_process_last` int(11) NOT NULL DEFAULT 0 COMMENT 'Recipients in most recent batch',
+		`comm_in_process_date` int(11) DEFAULT NULL COMMENT 'Timestamp of last batch run',
+		`comm_consecutive_failures` int(11) NOT NULL DEFAULT 0,
+		`comm_flagged` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Set true after COMM_CONSECUTIVE_FAILURE_LIMIT consecutive failures; halts further processing until an admin reviews',
+		PRIMARY KEY (`id`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."communications");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Communications table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_setup($prefix."mail_queue", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`queue_priority` tinyint(3) NOT NULL COMMENT '0=password reset, 10=other transactional, 20=bulk (Communications Center)',
+		`queue_comm_id` int(11) DEFAULT NULL COMMENT 'FK back to communications.id for bulk rows; NULL for transactional',
+		`queue_recipient_email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+		`queue_recipient_name` varchar(250) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+		`queue_from_email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+		`queue_from_name` varchar(250) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+		`queue_reply_to` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Optional Reply-To override email address carried through to a deferred drain',
+		`queue_subject` varchar(250) COLLATE utf8mb4_unicode_ci NOT NULL,
+		`queue_body` text COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Fully-resolved final HTML - the drain step is a dumb sender',
+		`queue_meta` text COLLATE utf8mb4_unicode_ci COMMENT 'JSON: optional post-send side effect descriptor, e.g. {\"action\":\"set_user_token_time\",\"user_id\":123}',
+		`queue_status` enum('pending','sent','failed') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
+		`queue_created_at` int(11) NOT NULL,
+		PRIMARY KEY (`id`),
+		KEY `idx_queue_status_priority` (`queue_status`,`queue_priority`,`queue_created_at`),
+		KEY `idx_queue_comm_id` (`queue_comm_id`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."mail_queue");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Mail Queue table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Mail Queue table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_setup($prefix."mail_log", $database)) {
+
+	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
+		`id` int(11) NOT NULL AUTO_INCREMENT,
+		`mail_sent_at` int(11) NOT NULL,
+		PRIMARY KEY (`id`),
+		KEY `idx_mail_sent_at` (`mail_sent_at`)
+		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."mail_log");
+	$result = $db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Mail Log table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">The Mail Log table could NOT be added. Please contact support.</li>";
+		$error_count++;
+	}
+
+}
+
+if (!check_update("comm_reply_to", $prefix."communications")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `comm_reply_to` VARCHAR(255) NULL DEFAULT NULL COMMENT 'Optional Reply-To override email address; falls back to the From address when blank' AFTER `comm_title`;", $prefix."communications");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications Reply-To column.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications Reply-To column NOT added.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("comm_signature", $prefix."communications")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `comm_signature` TEXT NULL COMMENT 'HTMLPurifier-sanitized TinyMCE signature; appended last, after all auto-append content blocks' AFTER `comm_message`;", $prefix."communications");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications signature column.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications signature column NOT added.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("queue_reply_to", $prefix."mail_queue")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `queue_reply_to` VARCHAR(255) NULL DEFAULT NULL COMMENT 'Optional Reply-To override email address carried through to a deferred drain' AFTER `queue_from_name`;", $prefix."mail_queue");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Mail Queue Reply-To column.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Mail Queue Reply-To column NOT added.</li>";
+		$error_count++;
+	}
+}
+
 if (!$setup_running) $v3300_update .= "</ul>";
 
 $this_update_version_block = $versions['3.3.0.0'];

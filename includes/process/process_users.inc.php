@@ -22,6 +22,14 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 
 	if (($action == "add") && ($section == "admin") && ($_SESSION['userLevel'] <= 1)) {
 
+		// Only a Top-Level Admin (userLevel 0) may ever create another Top-Level Admin
+		// account - admin/participants.admin.php's own Add User form never exposes this
+		// choice (its userLevel field is hardcoded to 2), but this endpoint accepted any
+		// userLevel<=1 session and trusted $_POST['userLevel'] outright, letting a regular
+		// Admin (1) mint a brand new Top-Level Admin account via a direct POST. Clamp it
+		// down to the highest role a non-Top-Level-Admin session may actually grant.
+		if (($_POST['userLevel'] == 0) && ($_SESSION['userLevel'] != 0)) $_POST['userLevel'] = "1";
+
 		// Check to see if email address is already in the system. If so, redirect.
 		$username = strtolower($_POST['user_name']);
 		$username = filter_var($username,FILTER_SANITIZE_EMAIL);
@@ -152,7 +160,12 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 			$totalRows_userCheck = $db_conn->count;
 
 			// ----- If Changing a Participant's User Level ----- //
-			if (($go == "make_admin") && ($_SESSION['userLevel'] <= 1)) {
+			// Top-Level Admin (userLevel 0) only - matches admin/make_admin.admin.php's own
+			// top-of-file redirect, which never lets a regular Admin (1) even reach the form
+			// that posts here. The <=1 check previously used let a regular Admin invoke this
+			// action directly (e.g. with userLevel=0) and promote any account, including their
+			// own, to Top-Level Admin - a privilege the UI never actually offered them.
+			if (($go == "make_admin") && ($_SESSION['userLevel'] == 0)) {
 
 				// Top-Level Admins (userLevel 0) must never be judging-number-obfuscated,
 				// regardless of the submitted checkbox state - the checkbox is only
@@ -336,7 +349,12 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 		} // end if ($go == "password")
 
 		// --------------------------- If an admin is changing their password ------------------------------- //
-		if (($go == "change_user_password") && ($_SESSION['userLevel'] <= 1)) {
+		// Top-Level Admin (userLevel 0) only - matches admin/participants.admin.php:438's own
+		// gate, which never shows this link to a regular Admin (1). The <=1 check previously
+		// used let a regular Admin reset ANY other account's password directly via a direct
+		// POST with an arbitrary target id, including a Top-Level Admin's - full account
+		// takeover of the top role.
+		if (($go == "change_user_password") && ($_SESSION['userLevel'] == 0)) {
 
 			$hash_new = password_hash($_POST['password'], PASSWORD_BCRYPT);
 
@@ -365,10 +383,11 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 
 	// --------------------------- Admin: manually unlock a locked-out account ------------------ //
 	// A plain GET link (no form/POST body), so this must sit outside the userEdit==1 POST-gated
-	// block above. Gated <=1 (not just top-admin) to match change_user_password's existing gate -
-	// unlocking is strictly less powerful than a full password reset, which <=1 admins can already
-	// do, and a second Admin needs to be able to clear the owner's own lockout if they're the only
-	// other admin available (e.g. during time-sensitive judging).
+	// block above. Deliberately left at <=1 (not top-admin-only like change_user_password above) -
+	// unlocking only clears a failed-login counter, it never exposes or changes credentials, so a
+	// regular Admin being able to do it for any account isn't a privilege escalation the way
+	// resetting a password is. A second Admin can clear the owner's own lockout if they're the
+	// only other admin available (e.g. during time-sensitive judging).
 	if (($action == "unlock_user") && ($_SESSION['userLevel'] <= 1)) {
 
 		$update_table = $prefix."users";

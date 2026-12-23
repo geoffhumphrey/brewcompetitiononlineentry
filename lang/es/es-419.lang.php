@@ -1290,6 +1290,7 @@ if (!$mail_use_smtp) $header_text_116 .= " <strong>Informa al responsable de la 
 $header_text_117 = "Lo sentimos, esta cuenta ha sido bloqueada temporalmente debido a demasiados intentos fallidos de inicio de sesión.";
 $header_text_118 = "Por favor, inténtalo de nuevo en unos %d minutos, o comunícate con un administrador de la competencia para obtener ayuda.";
 $header_text_119 = "La cuenta ha sido desbloqueada.";
+$header_text_120 = "El volumen de correo saliente es actualmente alto, por lo que su correo de restablecimiento de contraseña se colocó en una breve cola de envío y llegará en breve.";
 $alert_text_082 = "Dado que te registraste como juez o steward, no se te permite agregar inscripciones a tu cuenta. Solo los representantes de una organización pueden agregar inscripciones a sus cuentas.";
 $alert_text_083 = "La adición y edición de inscripciones no están disponibles.";
 $alert_text_084 = "Como administrador, puedes agregar una inscripción a la cuenta de una organización utilizando el menú desplegable \"Agregar Inscripción Para...\" en la página Administrador > Inscripciones y Participantes > Gestionar Inscripciones.";

@@ -425,6 +425,29 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 				
 			}
 
+			// The Communications Center requires the admin's own real SMTP account - deliberately
+			// ignores HOSTED, same as includes/process.inc.php's $mail_use_own_smtp - since
+			// enabling it against HOSTED's single shared default account would multiply bulk
+			// volume through it for every other hosted competition. Recomputed here from this
+			// same save's own POST-derived values (not $_SESSION, which hasn't been refreshed
+			// yet) so an admin can enable Communications in the same save that first supplies
+			// their SMTP credentials, and so disabling/clearing those credentials here
+			// immediately forces Communications back off too - this is the processing-level
+			// enforcement of that gate, not just the UI hiding the inputs.
+			$mail_use_own_smtp_save = (($prefsEmailSMTP == 1) && (!empty($prefsEmailFrom)) && (!empty($prefsEmailUsername)) && (!empty($prefsEmailPassword)) && (!empty($prefsEmailHost)) && (!empty($prefsEmailPort)));
+
+			if (!function_exists('comm_resolve_group')) require_once (LIB.'communications.lib.php');
+
+			$prefsCommSendLimitHourly = blank_to_null(sterilize($_POST['prefsCommSendLimitHourly'] ?? ''));
+			$prefsCommSendLimitDaily = blank_to_null(sterilize($_POST['prefsCommSendLimitDaily'] ?? ''));
+
+			if ($prefsCommSendLimitHourly !== null) $prefsCommSendLimitHourly = max(1, min(COMM_SEND_LIMIT_HOURLY_MAX, (int)$prefsCommSendLimitHourly));
+			if ($prefsCommSendLimitDaily !== null) $prefsCommSendLimitDaily = max(1, min(COMM_SEND_LIMIT_DAILY_MAX, (int)$prefsCommSendLimitDaily));
+
+			// No "unlimited" option - sending stays unavailable until both limits are set, same
+			// as the $mail_use_own_smtp requirement just above.
+			$prefsCommunications = ((isset($_POST['prefsCommunications'])) && ($_POST['prefsCommunications'] == 1) && ($mail_use_own_smtp_save) && ($prefsCommSendLimitHourly !== null) && ($prefsCommSendLimitDaily !== null)) ? 1 : 0;
+
 			$data_3 = array(
 				'prefsEmailSMTP' => $prefsEmailSMTP,
 				'prefsEmailFrom' => blank_to_null($prefsEmailFrom),
@@ -436,6 +459,9 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 				'prefsContact' => blank_to_null($prefsContact),
 				'prefsEmailRegConfirm' => $prefsEmailRegConfirm,
 				'prefsEmailCC' => $prefsEmailCC,
+				'prefsCommunications' => $prefsCommunications,
+				'prefsCommSendLimitHourly' => $prefsCommSendLimitHourly,
+				'prefsCommSendLimitDaily' => $prefsCommSendLimitDaily,
 			);
 
 		}

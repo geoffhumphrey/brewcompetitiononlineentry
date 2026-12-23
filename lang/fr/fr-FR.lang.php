@@ -1286,6 +1286,7 @@ if (!$mail_use_smtp) $header_text_116 .= " <strong>Informez le responsable du co
 $header_text_117 = "Désolé, ce compte a été temporairement verrouillé en raison d'un trop grand nombre de tentatives de connexion échouées.";
 $header_text_118 = "Veuillez réessayer dans environ %d minutes, ou contactez un administrateur de la compétition pour obtenir de l'aide.";
 $header_text_119 = "Le compte a été déverrouillé.";
+$header_text_120 = "Le volume d'e-mails sortants est actuellement élevé ; votre e-mail de réinitialisation du mot de passe a donc été placé dans une courte file d'attente d'envoi et arrivera sous peu.";
 $alert_text_082 = "Étant donné que vous vous êtes inscrit en tant que juge ou steward, vous n'êtes pas autorisé à ajouter des inscriptions à votre compte. Seuls les représentants d'une organisation peuvent ajouter des inscriptions à leur compte.";
 $alert_text_083 = "L'ajout et la modification des inscriptions ne sont pas disponibles.";
 $alert_text_084 = "En tant qu'administrateur, vous pouvez ajouter une inscription au compte d'une organisation en utilisant le menu déroulant \"Ajouter une inscription pour...\" sur la page Admin > Inscriptions et Participants > Gérer les Inscriptions.";

@@ -130,6 +130,15 @@ if ($logged_in) {
 		$admin_sidebar_body .= "</div>";
 	}
 
+	if ((session_pref_enabled('prefsCommunications', 1)) && ($mail_use_own_smtp) && (table_exists($prefix."mail_queue"))) {
+		$db_conn->where('queue_status', 'pending');
+		$row_queue_pending = $db_conn->getOne($prefix."mail_queue", "COUNT(*) as 'count'");
+		$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
+		$admin_sidebar_body .= "<strong class=\"text-info me-1\">Emails Queued</strong>";
+		$admin_sidebar_body .= "<span class=\"pull-right\"><a href=\"".$base_url."index.php?section=admin&amp;go=communications\" data-toggle=\"tooltip\" data-placement=\"top\" title=\"Manage communications\">".(int)$row_queue_pending['count']."</a></span>";
+		$admin_sidebar_body .= "</div>";
+	}
+
 	$admin_sidebar_body .= "<div class=\"bcoem-sidebar-panel\">";
 	$admin_sidebar_body .= "<span><strong class=\"text-info\">Tables Planning Mode </strong>";
 	$admin_sidebar_body .= "<a id=\"tables-planning-mode-help\" href=\"#\" data-toggle=\"popover\" title=\"Tables Planning Mode\" data-content=\"<p>When the Tables Planning Mode function is enabled, Admins can define tables, flights, rounds, judge/steward assignments, and, as of version 3.0.0 <strong>if enabled in Entry Preferences</strong>, associated entry limits <strong>prior</strong> to entries being marked as paid and/or received (i.e., prior to sorting).</p><p>Any table configurations and associated assignments <strong>will not be official</strong> until an Admin returns to Tables Competition Mode after entries have been sorted and marked as received in the system. Pullsheets will <strong>not</strong> be available.</p><p>To enable or disable, expand the Organizing section and select the &quot;Switch to...&quot; button.</p>\" data-trigger=\"hover click\" data-placement=\"right\" data-html=\"true\" data-container=\"body\"><i style=\"margin-left: 5px\" class=\"fa fa-sm fa-question-circle\"></i></a></span>";

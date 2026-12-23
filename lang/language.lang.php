@@ -34,8 +34,16 @@ if (HOSTED) {
   
 }
 
-elseif ((!HOSTED) && (isset($_SESSION['prefsEmailSMTP']))) { 
+elseif ((!HOSTED) && (isset($_SESSION['prefsEmailSMTP']))) {
   if (($_SESSION['prefsEmailSMTP'] == 1) && (!empty($_SESSION['prefsEmailHost'])) && (!empty($_SESSION['prefsEmailFrom'])) && (!empty($_SESSION['prefsEmailUsername'])) && (!empty($_SESSION['prefsEmailPassword'])) && (!empty($_SESSION['prefsEmailPort']))) $mail_use_smtp = TRUE;
+}
+
+// The Communications Center requires the admin's own real SMTP account, never HOSTED's shared
+// default - deliberately ignores HOSTED (unlike $mail_use_smtp above), since enabling bulk sends
+// for every hosted customer against one shared account would multiply volume through it for everyone.
+$mail_use_own_smtp = FALSE;
+if ((isset($_SESSION['prefsEmailSMTP'])) && ($_SESSION['prefsEmailSMTP'] == 1) && (!empty($_SESSION['prefsEmailHost'])) && (!empty($_SESSION['prefsEmailFrom'])) && (!empty($_SESSION['prefsEmailUsername'])) && (!empty($_SESSION['prefsEmailPassword'])) && (!empty($_SESSION['prefsEmailPort']))) {
+  $mail_use_own_smtp = TRUE;
 }
 
 // Default to US English language if prefs not defined.

@@ -27,6 +27,12 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 	// Rename current tables and recreate new ones based upon user input
 	$tables_array = array($brewing_db_table, $judging_assignments_db_table, $judging_flights_db_table, $judging_scores_db_table, $judging_scores_bos_db_table, $judging_tables_db_table, $staff_db_table);
 
+	// Communications belong to one competition's correspondence, same as the entry/judging data
+	// above - archived along with them. mail_queue/mail_log are deliberately NOT included here:
+	// they're account-wide and transient (a pending password-reset row mid-flight isn't tied to
+	// one season), matching the voucher tables' handling below.
+	if (table_exists($prefix."communications")) $tables_array[] = $communications_db_table;
+
 	// Evaluations are entry-dependent data, same as the entries themselves (brewing, judging
 	// scores, etc. above) - always archived along with them, no option to retain in the live
 	// tables, to keep the relational data consistent.
@@ -640,6 +646,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 		);
 
 		if ($eval_db_exist) $tables_array[] = $prefix."evaluation";
+		if (table_exists($prefix."communications")) $tables_array[] = $communications_db_table;
 		
 		// If the user changed the archive suffix name
 		// Need to loop through each possible archive

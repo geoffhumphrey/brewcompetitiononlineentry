@@ -1284,6 +1284,7 @@ if (!$mail_use_smtp) $header_text_116 .= " <strong>Tájékoztassa a verseny tisz
 $header_text_117 = "Sajnáljuk, ez a fiók átmenetileg zárolva lett a túl sok sikertelen bejelentkezési kísérlet miatt.";
 $header_text_118 = "Kérjük, próbálja újra körülbelül %d perc múlva, vagy forduljon segítségért a verseny adminisztrátorához.";
 $header_text_119 = "A fiók zárolása feloldva.";
+$header_text_120 = "A kimenő e-mail forgalom jelenleg magas, ezért a jelszó-visszaállító e-mail egy rövid küldési várólistára került, és hamarosan megérkezik.";
 $alert_text_082 = "Mivel bírálóként vagy felszolgálóként regisztrált, nem adhat hozzá nevezéseket a fiókjához. Csak szervezetek képviselői adhatnak hozzá nevezéseket fiókjaikhoz.";
 $alert_text_083 = "Nevezések hozzáadása és szerkesztése nem elérhető.";
 $alert_text_084 = "Adminisztrátorként hozzáadhat nevezést egy szervezet fiókjához a &quot;Nevezés hozzáadása...&quot; legördülő menü használatával az Adminisztráció &gt; Nevezések és résztvevők &gt; Nevezések kezelése oldalon.";

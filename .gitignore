@@ -42,3 +42,6 @@ data/style_guidelines/extract_mead_2026.js
 data/style_guidelines/extract_nwcc_2026.js
 data/style_guidelines/verify_ba2026.js
 data/style_guidelines/backfill_guideline_sections.php
+_claude_test.php
+_claude_test_email_backup.csv
+classes/htmlpurifier/standalone/HTMLPurifier/DefinitionCache/Serializer/HTML/4.9.3,42d2529d2d2aa4f137a4d6d6292a92e3ee82eb86,1.ser

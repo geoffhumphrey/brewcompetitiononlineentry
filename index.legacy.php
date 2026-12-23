@@ -166,6 +166,7 @@ include (SECTIONS.'alerts.sec.php');
                 if ($go == "change_user_password") include (ADMIN.'change_user_password.admin.php');
                 if ($go == "dates") include (ADMIN.'all_dates.admin.php');
                 if (($go == "vouchers") && (session_pref_enabled('prefsVouchers', 1))) include (ADMIN.'vouchers.admin.php');
+                if (($go == "communications") && (session_pref_enabled('prefsCommunications', 1)) && ($mail_use_own_smtp)) include (ADMIN.'communications.admin.php');
 
             }
 
