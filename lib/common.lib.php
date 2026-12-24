@@ -7043,97 +7043,185 @@ function judging_flights_sync($entry_id = NULL) {
 	require(CONFIG.'config.php');
 
 	$attached = 0;
+	$db_conn = NULL;
+	$lock_name = $prefix."judging_flights_sync";
+	$locked = FALSE;
 
 	try {
 
 		$db_conn = new MysqliDb($connection);
 		$flights_table = $prefix."judging_flights";
 
-		// Which table owns each style (first table wins, as elsewhere)
-		$rows_tables = $db_conn->rawQuery(sprintf("SELECT id, tableStyles FROM `%s` ORDER BY id", $prefix."judging_tables"));
-		if (empty($rows_tables)) return 0;
+		// One run at a time. There is no unique key on judging_flights, so two
+		// overlapping runs could otherwise both add a row for the same entry.
+		$row_lock = $db_conn->rawQueryOne("SELECT GET_LOCK(?, 10) AS got", array($lock_name));
+		$locked = ((isset($row_lock['got'])) && ($row_lock['got'] == 1));
 
+		$rows_tables = $db_conn->rawQuery(sprintf("SELECT id, tableStyles FROM `%s` ORDER BY id", $prefix."judging_tables"));
+
+		// Which table owns each style id (the first table wins)
 		$style_table = array();
-		foreach ($rows_tables as $row_table) {
+		if (is_array($rows_tables)) foreach ($rows_tables as $row_table) {
 			foreach (explode(",", (string) $row_table['tableStyles']) as $style_id) {
 				$style_id = (int) trim($style_id);
 				if (($style_id > 0) && (!isset($style_table[$style_id]))) $style_table[$style_id] = $row_table['id'];
 			}
 		}
-		if (empty($style_table)) return 0;
 
-		$rows_styles = $db_conn->rawQuery(sprintf("SELECT id, brewStyleGroup, brewStyleNum FROM `%s` WHERE id IN (%s)", $prefix."styles", implode(",", array_keys($style_table))));
-		$key_table = array();
-		if (is_array($rows_styles)) foreach ($rows_styles as $row_style) {
-			$key_table[strtoupper($row_style['brewStyleGroup']."|".$row_style['brewStyleNum'])] = $style_table[$row_style['id']];
-		}
-		if (empty($key_table)) return 0;
+		$rows_entries = array();
+		$key_tables = array();
 
-		// Do not rely on a session var to determine if in Tables Planning Mode
-		$row_prefs = $db_conn->rawQueryOne(sprintf("SELECT * FROM `%s` WHERE id=1", $prefix."judging_preferences"));
-		$planning = ((isset($row_prefs['jPrefsTablePlanning'])) && ($row_prefs['jPrefsTablePlanning'] == 1));
+		if (!empty($style_table)) {
 
-		$sql = sprintf("SELECT id, brewCategorySort, brewSubCategory FROM `%s` WHERE 1=1", $prefix."brewing");
-		$params = array();
-		if (!$planning) $sql .= " AND brewReceived='1'";
-		if ($entry_id !== NULL) { $sql .= " AND id=?"; $params[] = (int) $entry_id; }
-		$rows_entries = $db_conn->rawQuery($sql, $params);
-		if (empty($rows_entries)) return 0;
-
-		// Entries that already have a table, and rows left with a blank table
-		$sql = sprintf("SELECT id, flightEntryID, flightTable FROM `%s`", $flights_table);
-		$params = array();
-		if ($entry_id !== NULL) { $sql .= " WHERE flightEntryID=?"; $params[] = (int) $entry_id; }
-		$rows_flights = $db_conn->rawQuery($sql, $params);
-
-		$has_table = array();
-		$blank_row = array();
-		if (is_array($rows_flights)) foreach ($rows_flights as $row_flight) {
-			if (!empty($row_flight['flightTable'])) $has_table[$row_flight['flightEntryID']] = TRUE;
-			else $blank_row[$row_flight['flightEntryID']] = $row_flight['id'];
-		}
-
-		// New rows join the round already in use by their table's first flight
-		$table_round = array();
-		$rows_rounds = $db_conn->rawQuery(sprintf("SELECT flightTable, MAX(flightRound) AS flightRound FROM `%s` WHERE flightNumber=1 AND flightRound > 0 GROUP BY flightTable", $flights_table));
-		if (is_array($rows_rounds)) foreach ($rows_rounds as $row_round) $table_round[$row_round['flightTable']] = $row_round['flightRound'];
-
-		$rows_planning_col = $db_conn->rawQuery(sprintf("SHOW COLUMNS FROM `%s` LIKE 'flightPlanning'", $flights_table));
-		$planning_col = (!empty($rows_planning_col));
-
-		foreach ($rows_entries as $row_entry) {
-
-			if (isset($has_table[$row_entry['id']])) continue;
-
-			$key = strtoupper($row_entry['brewCategorySort']."|".$row_entry['brewSubCategory']);
-			if (!isset($key_table[$key])) continue;
-
-			$table_id = $key_table[$key];
-
-			if (isset($blank_row[$row_entry['id']])) {
-				$db_conn->where('id', $blank_row[$row_entry['id']]);
-				$result = $db_conn->update($flights_table, array('flightTable' => $table_id));
-			}
-
-			else {
-				$data = array(
-					'flightTable' => $table_id,
-					'flightNumber' => 1,
-					'flightEntryID' => $row_entry['id'],
-					'flightRound' => (isset($table_round[$table_id])) ? $table_round[$table_id] : 1
+			// Several style sets can share a category and subcategory, so keep
+			// every table style under its key along with the set it belongs to.
+			$rows_styles = $db_conn->rawQuery(sprintf("SELECT id, brewStyleGroup, brewStyleNum, brewStyleVersion, brewStyleOwn FROM `%s` WHERE id IN (%s) ORDER BY id", $prefix."styles", implode(",", array_keys($style_table))));
+			if (is_array($rows_styles)) foreach ($rows_styles as $row_style) {
+				$key_tables[strtoupper($row_style['brewStyleGroup']."|".$row_style['brewStyleNum'])][] = array(
+					'table' => $style_table[$row_style['id']],
+					'version' => (string) $row_style['brewStyleVersion'],
+					'custom' => ($row_style['brewStyleOwn'] == "custom")
 				);
-				if ($planning_col) $data['flightPlanning'] = ($planning) ? 1 : 0;
-				$result = $db_conn->insert($flights_table, $data);
 			}
 
-			if ($result) $attached++;
+		}
+
+		if (!empty($key_tables)) {
+
+			// Do not rely on session vars for the judging mode
+			$row_prefs = $db_conn->rawQueryOne(sprintf("SELECT * FROM `%s` WHERE id=1", $prefix."judging_preferences"));
+			$planning = ((isset($row_prefs['jPrefsTablePlanning'])) && ($row_prefs['jPrefsTablePlanning'] == 1));
+			$queued = ((isset($row_prefs['jPrefsQueued'])) && ($row_prefs['jPrefsQueued'] == "Y"));
+
+			$row_style_set = $db_conn->rawQueryOne(sprintf("SELECT prefsStyleSet FROM `%s` WHERE id=1", $prefix."preferences"));
+			$style_set = (isset($row_style_set['prefsStyleSet'])) ? (string) $row_style_set['prefsStyleSet'] : "";
+
+			$sql = sprintf("SELECT id, brewCategorySort, brewSubCategory FROM `%s` WHERE 1=1", $prefix."brewing");
+			$params = array();
+			if (!$planning) $sql .= " AND brewReceived='1'";
+			if ($entry_id !== NULL) { $sql .= " AND id=?"; $params[] = (int) $entry_id; }
+			$rows_entries = $db_conn->rawQuery($sql, $params);
+
+		}
+
+		if (!empty($rows_entries)) {
+
+			// Entries that already have a table, and rows left with a blank table
+			$sql = sprintf("SELECT id, flightEntryID, flightTable FROM `%s`", $flights_table);
+			$params = array();
+			if ($entry_id !== NULL) { $sql .= " WHERE flightEntryID=?"; $params[] = (int) $entry_id; }
+			$rows_flights = $db_conn->rawQuery($sql, $params);
+
+			$has_table = array();
+			$blank_row = array();
+			if (is_array($rows_flights)) foreach ($rows_flights as $row_flight) {
+				if (!empty($row_flight['flightTable'])) $has_table[$row_flight['flightEntryID']] = TRUE;
+				else $blank_row[$row_flight['flightEntryID']] = $row_flight['id'];
+			}
+
+			// Each table's flights and the round each flight is in (0 = no round yet)
+			$table_flights = array();
+			$rows_rounds = $db_conn->rawQuery(sprintf("SELECT flightTable, flightNumber, MAX(flightRound) AS flightRound FROM `%s` WHERE flightTable IS NOT NULL GROUP BY flightTable, flightNumber ORDER BY flightTable, flightNumber", $flights_table));
+			if (is_array($rows_rounds)) foreach ($rows_rounds as $row_round) {
+				if (empty($row_round['flightTable'])) continue;
+				$table_flights[$row_round['flightTable']][(int) $row_round['flightNumber']] = (int) $row_round['flightRound'];
+			}
+
+			$rows_planning_col = $db_conn->rawQuery(sprintf("SHOW COLUMNS FROM `%s` LIKE 'flightPlanning'", $flights_table));
+			$planning_col = (!empty($rows_planning_col));
+
+			// Where a late entry goes at each table, worked out once per run so
+			// that entries attached together share a flight.
+			$table_target = array();
+
+			foreach ($rows_entries as $row_entry) {
+
+				if (isset($has_table[$row_entry['id']])) continue;
+
+				$key = strtoupper($row_entry['brewCategorySort']."|".$row_entry['brewSubCategory']);
+				if (!isset($key_tables[$key])) continue;
+
+				// Prefer the table style from the entry's own style set (same
+				// cascade as process_judging_flight_check.inc.php) or a custom style
+				$first_character = mb_substr((string) $row_entry['brewCategorySort'], 0, 1);
+				$wanted = array($style_set);
+				if ($style_set == "BJCP2025") $wanted = array(($first_character == "C") ? "BJCP2025" : "BJCP2021");
+				elseif ($style_set == "BJCP2026") {
+					if ($first_character == "M") $wanted = array("BJCP2026");
+					elseif ($first_character == "C") $wanted = array("BJCP2025");
+					else $wanted = array("BJCP2021");
+				}
+				elseif ($style_set == "AABC2025") $wanted = array("AABC2025", "AABC2022");
+
+				$table_id = NULL;
+				foreach ($key_tables[$key] as $candidate) {
+					if (($candidate['custom']) || (in_array($candidate['version'], $wanted, TRUE))) { $table_id = $candidate['table']; break; }
+				}
+				if ($table_id === NULL) {
+					// No style of the current set at any table - fall back to the first table
+					foreach ($key_tables[$key] as $candidate) {
+						if (($table_id === NULL) || ($candidate['table'] < $table_id)) $table_id = $candidate['table'];
+					}
+				}
+
+				if (isset($blank_row[$row_entry['id']])) {
+					$db_conn->where('id', $blank_row[$row_entry['id']]);
+					$result = $db_conn->update($flights_table, array('flightTable' => $table_id));
+				}
+
+				else {
+
+					if (!isset($table_target[$table_id])) {
+
+						$flights = (isset($table_flights[$table_id])) ? $table_flights[$table_id] : array();
+						$last_flight = (!empty($flights)) ? max(array_keys($flights)) : 0;
+
+						// Queued judging, or a table that is still one flight: join flight 1.
+						// A table already split into flights gets a new flight after the
+						// last one, as when a style is added to a table, so an arranged
+						// flight is not changed without anyone deciding it.
+						if (($queued) || ($last_flight <= 1)) $target_flight = 1;
+						else $target_flight = $last_flight + 1;
+
+						// Join the round of the flight being joined (or of the last flight
+						// for a new one). If that flight has no round yet, leave the round
+						// empty too. Only a table with no rows at all starts at round 1.
+						if (empty($flights)) $target_round = 1;
+						else {
+							$source_flight = (isset($flights[$target_flight])) ? $target_flight : $last_flight;
+							$target_round = ($flights[$source_flight] > 0) ? $flights[$source_flight] : NULL;
+						}
+
+						$table_target[$table_id] = array($target_flight, $target_round);
+
+					}
+
+					$data = array(
+						'flightTable' => $table_id,
+						'flightNumber' => $table_target[$table_id][0],
+						'flightEntryID' => $row_entry['id'],
+						'flightRound' => $table_target[$table_id][1]
+					);
+					if ($planning_col) $data['flightPlanning'] = ($planning) ? 1 : 0;
+					$result = $db_conn->insert($flights_table, $data);
+
+				}
+
+				if ($result) $attached++;
+
+			}
 
 		}
 
 	}
 
 	catch (Exception $e) {
-		return $attached;
+		// Fall through to release the lock
+	}
+
+	if (($locked) && ($db_conn)) {
+		try { $db_conn->rawQueryOne("SELECT RELEASE_LOCK(?) AS released", array($lock_name)); }
+		catch (Exception $e) { }
 	}
 
 	return $attached;

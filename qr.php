@@ -223,7 +223,11 @@ if (($go == "default") && ($id != "default") && (isset($_SESSION['qrPasswordOK']
 			}
 
 			$db_conn->where ('id', $id);
-			if ($db_conn->update ($update_table, $data)) $redirect = $checkin_redirect;
+			if ($db_conn->update ($update_table, $data)) {
+				$redirect = $checkin_redirect;
+				// The entry just checked in joins the table that has its style
+				judging_flights_sync($id);
+			}
 			else $redirect = "&view=".$id."^000000&msg=7";
 			$redirect = prep_redirect_link($redirect);
 			header(sprintf("Location: %s", $redirect));
