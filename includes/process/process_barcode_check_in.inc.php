@@ -145,6 +145,9 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 	} // end foreach
 
+	// Entries just checked in join the table that has their style
+	judging_flights_sync();
+
 	$_SESSION['barcode_entry_list'] = $entries_updated;
 	$_SESSION['flag_jnum'] = $flag_jnum;
 	$_SESSION['flag_enum'] = $flag_enum;

@@ -414,6 +414,9 @@ if (($session_active) && ($_SESSION['userLevel'] <= 1) && ($referrer_ok)) {
 		if ($db_conn->update ($update_table, $data)) $status = 1;
 		else $error_type = 3; // SQL error
 
+		// An entry just marked as received joins the table that has its style
+		if (($go == "brewReceived") && ($status == 1)) judging_flights_sync($id);
+
 	} // END if ($action == "brewing")
 
 	if ($action == "styles") {

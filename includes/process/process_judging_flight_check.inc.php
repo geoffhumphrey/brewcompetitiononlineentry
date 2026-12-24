@@ -168,6 +168,10 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 	}
 
+	// The loop above only looks at received entries. In Tables Planning Mode
+	// entries are not received yet, so pick those up here as well.
+	judging_flights_sync();
+
 	if ($go == "judging_tables") {
 		$updateGoTo = $base_url."index.php?section=admin&go=judging_tables&msg=4";
 		if ($errors) $updateGoTo = $base_url."index.php?section=admin&go=judging_tables&msg=3";
