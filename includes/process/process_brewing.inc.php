@@ -627,8 +627,9 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 		// if there's an entry limit imposed on the table.
 		if ($result) {
 			if ($row_table_planning['jPrefsTablePlanning'] == 1) table_limit($row_style_name['id'],1);
-			// If the entry's style is already at a table, put the entry there too
-			judging_flights_sync($db_conn->getInsertId());
+			// If the entry's style is already at a table, put the entry there too.
+			// insert() returns the new id; fall back to checking every entry.
+			judging_flights_sync((is_bool($result)) ? NULL : $result);
 		}
 
 		else {
