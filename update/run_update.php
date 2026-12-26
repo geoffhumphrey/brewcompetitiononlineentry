@@ -5420,12 +5420,12 @@ if ($flight_entry_is_text) {
 			$flight_entry_converted = TRUE;
 			if ($row_flight_entry_unique) $v3100_update .= "<li>Standardized how judging table assignments reference entries.</li>";
 		}
-		else $flight_entry_not_converted = "Error: ".$db_conn->getLastError();
+		else $flight_entry_not_converted = "Error: ".htmlspecialchars($db_conn->getLastError());
 
 	}
 
 	elseif (isset($row_flight_entry_non_numeric['count'])) $flight_entry_not_converted = $row_flight_entry_non_numeric['count']." record(s) reference something other than a single entry number.";
-	else $flight_entry_not_converted = "Error: ".$db_conn->getLastError();
+	else $flight_entry_not_converted = "Error: ".htmlspecialchars($db_conn->getLastError());
 
 	// Informational only - the keyed text column still works, so this isn't counted as an update error.
 	if (!$flight_entry_converted) $v3100_update .= "<li>How judging table assignments reference entries could not be standardized, so the existing format was kept. <strong class=\"text-warning\">".$flight_entry_not_converted."</strong></li>";
@@ -5436,17 +5436,25 @@ if (!$row_flight_entry_unique) {
 
 	if (!$flight_entry_converted) {
 
-		$flight_entry_key_length = "";
-		if ($flight_entry_is_text) $flight_entry_key_length = "(20)";
+		// If the column's type couldn't be determined, don't assume either schema: try
+		// the plain key first and, if the database rejects it, the 20 character one.
+		$flight_entry_key_lengths = array("");
+		if ($flight_entry_is_text) $flight_entry_key_lengths = array("(20)");
+		elseif (!isset($row_flight_entry_type['col_type'])) $flight_entry_key_lengths = array("", "(20)");
 
-		$sql = sprintf("ALTER TABLE `%s` ADD UNIQUE KEY `flightEntryID` (`flightEntryID`%s);",$prefix."judging_flights",$flight_entry_key_length);
-		$result = $db_conn->rawQuery($sql);
+		foreach ($flight_entry_key_lengths as $flight_entry_key_length) {
+
+			$sql = sprintf("ALTER TABLE `%s` ADD UNIQUE KEY `flightEntryID` (`flightEntryID`%s);",$prefix."judging_flights",$flight_entry_key_length);
+			$result = $db_conn->rawQuery($sql);
+			if ($db_conn->getLastErrno() === 0) break;
+
+		}
 
 	}
 
 	if ($db_conn->getLastErrno() === 0) $v3100_update .= "<li>Strengthened judging table assignments to prevent an entry from ever being recorded on two tables at once.</li>";
 	else {
-		$v3100_update .= "<li class=\"text-danger\">Judging table assignments could NOT be strengthened against duplicate records. Please contact support. <strong class=\"text-warning\">Error: ".$db_conn->getLastError()."</strong></li>";
+		$v3100_update .= "<li class=\"text-danger\">Judging table assignments could NOT be strengthened against duplicate records. Please contact support. <strong class=\"text-warning\">Error: ".htmlspecialchars($db_conn->getLastError())."</strong></li>";
 		$error_count++;
 	}
 
