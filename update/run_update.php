@@ -5359,25 +5359,102 @@ if (!$row_flight_entry_unique) {
 	}
 	elseif ($db_conn->count > 0) $v3100_update .= "<li>Resolved ".$db_conn->count." duplicate judging table assignment record(s) that could have caused an entry to show an incorrect table on some reports.</li>";
 
-	/**
-	 * GitHub issue #1765: flightEntryID is a mediumtext column (it only ever holds one
-	 * sterilized numeric entry id - see process_judging_flights.inc.php - but was never
-	 * typed as an int), and MySQL/MariaDB has always required an explicit key length when
-	 * indexing a BLOB/TEXT column. This ALTER has been missing one since it was introduced,
-	 * so it has never actually succeeded on any install - on PHP < 8.1 it just failed
-	 * quietly (mysqli's old default report mode swallows the error into getLastErrno(),
-	 * which is what the "could not be strengthened" message below was for), so the
-	 * duplicate-prevention constraint this block exists to add has silently never been
-	 * in place anywhere. PHP 8.1 changed mysqli's default report mode to throw on any
-	 * SQL error instead, turning that same always-failing query into an uncaught
-	 * mysqli_sql_exception that crashes every page load. 20 characters comfortably covers
-	 * any real entry id with room to spare, well under any MySQL/MariaDB key-length limit.
-	 */
-	$sql = sprintf("ALTER TABLE `%s` ADD UNIQUE KEY `flightEntryID` (`flightEntryID`(20));",$prefix."judging_flights");
+}
+
+/**
+ * GitHub issue #1765: on some installs flightEntryID is a mediumtext column (it only ever
+ * holds one sterilized numeric entry id - see process_judging_flights.inc.php), and
+ * MySQL/MariaDB has always required an explicit key length when indexing a BLOB/TEXT
+ * column. The original ALTER had none, so it never succeeded on those installs - quietly
+ * on PHP < 8.1, and as an uncaught mysqli_sql_exception on every page load after PHP 8.1
+ * changed mysqli's default report mode. A 20 character key length was added to fix that.
+ *
+ * GitHub issue #1781: that key length is only valid on a string column, though.
+ * flightEntryID is only a text/mediumtext column on installs whose judging_flights table
+ * was created before 2.1.10 (by the 1.2.0.0 update script or by the install script as it
+ * was then, when the column was meant to hold an array of entry ids). From 2.1.10 on,
+ * setup/install_db.setup.php has created it as int(11) - until 3.1.0 without this unique
+ * key - and no update ever converted existing tables. On an int column a key length is
+ * rejected outright (error 1089, "Incorrect prefix key; the used key part isn't a
+ * string"), so the constraint could never be added and every upgrade reported an error.
+ *
+ * Rather than carry two schemas forward, bring the legacy text column in line with what
+ * installs since 2.1.10 have had: int(11) with a plain unique key. That is done in a
+ * single ALTER (dropping the 20-character key first where a previous update already added
+ * it), so it either fully applies or leaves the table untouched. It is only attempted
+ * when every stored value is a plain entry id that fits an int - anything else would be
+ * silently coerced to 0 or clamped under the non-strict sql_mode config.php sets. Where
+ * the conversion can't be done, fall back to the keyed text column as before and say
+ * so in the update summary, so an admin isn't left with a silently different schema.
+ * Blank (empty or whitespace-only) values are set to NULL first - they aren't entry ids,
+ * a text column can hold any number of them, and the cleanup below already removes rows
+ * with no entry id - so they don't block the conversion.
+ * Aliased because MySQL 8 returns information_schema column names in upper case.
+ */
+$db_conn->where('table_schema', $database);
+$db_conn->where('table_name', $prefix."judging_flights");
+$db_conn->where('column_name', 'flightEntryID');
+$row_flight_entry_type = $db_conn->getOne('information_schema.columns', 'data_type AS col_type');
+
+$flight_entry_is_text = ((isset($row_flight_entry_type['col_type'])) && (preg_match('/text|blob|char/i', $row_flight_entry_type['col_type'])));
+$flight_entry_converted = FALSE;
+
+if ($flight_entry_is_text) {
+
+	$flight_entry_not_converted = "";
+
+	$sql = sprintf("UPDATE `%s` SET flightEntryID = NULL WHERE flightEntryID IS NOT NULL AND TRIM(flightEntryID) = '';",$prefix."judging_flights");
 	$result = $db_conn->rawQuery($sql);
+
+	$sql = sprintf("SELECT COUNT(*) AS count FROM `%s` WHERE flightEntryID IS NOT NULL AND flightEntryID NOT REGEXP '^[0-9]{1,9}$';",$prefix."judging_flights");
+	$row_flight_entry_non_numeric = $db_conn->rawQueryOne($sql);
+
+	if (($db_conn->getLastErrno() === 0) && (isset($row_flight_entry_non_numeric['count'])) && ($row_flight_entry_non_numeric['count'] == 0)) {
+
+		$flight_entry_drop_key = "";
+		if ($row_flight_entry_unique) $flight_entry_drop_key = "DROP INDEX `flightEntryID`, ";
+
+		$sql = sprintf("ALTER TABLE `%s` %sMODIFY `flightEntryID` int(11) DEFAULT NULL COMMENT 'id of entry from the brewing table', ADD UNIQUE KEY `flightEntryID` (`flightEntryID`);",$prefix."judging_flights",$flight_entry_drop_key);
+		$result = $db_conn->rawQuery($sql);
+		if ($db_conn->getLastErrno() === 0) {
+			$flight_entry_converted = TRUE;
+			if ($row_flight_entry_unique) $v3100_update .= "<li>Standardized how judging table assignments reference entries.</li>";
+		}
+		else $flight_entry_not_converted = "Error: ".htmlspecialchars($db_conn->getLastError());
+
+	}
+
+	elseif (isset($row_flight_entry_non_numeric['count'])) $flight_entry_not_converted = $row_flight_entry_non_numeric['count']." record(s) reference something other than a single entry number.";
+	else $flight_entry_not_converted = "Error: ".htmlspecialchars($db_conn->getLastError());
+
+	// Informational only - the keyed text column still works, so this isn't counted as an update error.
+	if (!$flight_entry_converted) $v3100_update .= "<li>How judging table assignments reference entries could not be standardized, so the existing format was kept. <strong class=\"text-warning\">".$flight_entry_not_converted."</strong></li>";
+
+}
+
+if (!$row_flight_entry_unique) {
+
+	if (!$flight_entry_converted) {
+
+		// If the column's type couldn't be determined, don't assume either schema: try
+		// the plain key first and, if the database rejects it, the 20 character one.
+		$flight_entry_key_lengths = array("");
+		if ($flight_entry_is_text) $flight_entry_key_lengths = array("(20)");
+		elseif (!isset($row_flight_entry_type['col_type'])) $flight_entry_key_lengths = array("", "(20)");
+
+		foreach ($flight_entry_key_lengths as $flight_entry_key_length) {
+
+			$sql = sprintf("ALTER TABLE `%s` ADD UNIQUE KEY `flightEntryID` (`flightEntryID`%s);",$prefix."judging_flights",$flight_entry_key_length);
+			$result = $db_conn->rawQuery($sql);
+			if ($db_conn->getLastErrno() === 0) break;
+
+		}
+
+	}
+
 	if ($db_conn->getLastErrno() === 0) $v3100_update .= "<li>Strengthened judging table assignments to prevent an entry from ever being recorded on two tables at once.</li>";
 	else {
-		$v3100_update .= "<li class=\"text-danger\">Judging table assignments could NOT be strengthened against duplicate records. Please contact support.</li>";
+		$v3100_update .= "<li class=\"text-danger\">Judging table assignments could NOT be strengthened against duplicate records. Please contact support. <strong class=\"text-warning\">Error: ".htmlspecialchars($db_conn->getLastError())."</strong></li>";
 		$error_count++;
 	}
 
