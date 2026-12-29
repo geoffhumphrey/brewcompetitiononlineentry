@@ -5360,24 +5360,35 @@ if (!$row_flight_entry_unique) {
 	elseif ($db_conn->count > 0) $v3100_update .= "<li>Resolved ".$db_conn->count." duplicate judging table assignment record(s) that could have caused an entry to show an incorrect table on some reports.</li>";
 
 	/**
-	 * GitHub issue #1765: flightEntryID is a mediumtext column (it only ever holds one
-	 * sterilized numeric entry id - see process_judging_flights.inc.php - but was never
-	 * typed as an int), and MySQL/MariaDB has always required an explicit key length when
-	 * indexing a BLOB/TEXT column. This ALTER has been missing one since it was introduced,
-	 * so it has never actually succeeded on any install - on PHP < 8.1 it just failed
-	 * quietly (mysqli's old default report mode swallows the error into getLastErrno(),
-	 * which is what the "could not be strengthened" message below was for), so the
-	 * duplicate-prevention constraint this block exists to add has silently never been
-	 * in place anywhere. PHP 8.1 changed mysqli's default report mode to throw on any
-	 * SQL error instead, turning that same always-failing query into an uncaught
-	 * mysqli_sql_exception that crashes every page load. 20 characters comfortably covers
-	 * any real entry id with room to spare, well under any MySQL/MariaDB key-length limit.
+	 * GitHub issue #1765: flightEntryID is a mediumtext column on installs whose
+	 * judging_flights table predates 2.1.10 (it only ever holds one sterilized numeric
+	 * entry id - see process_judging_flights.inc.php - but was never typed as an int on
+	 * those installs), and MySQL/MariaDB has always required an explicit key length when
+	 * indexing a BLOB/TEXT column. 20 characters comfortably covers any real entry id.
+	 *
+	 * GitHub issue #1781: that key length is only valid on a string column, though. Every
+	 * install since 2.1.10 has had flightEntryID as int(11) instead (setup/install_db.
+	 * setup.php), on which a key length is rejected outright (error 1089, "Incorrect
+	 * prefix key; the used key part isn't a string") - so this ALTER has never actually
+	 * succeeded for the vast majority of installs (anyone upgrading from a 2.x release),
+	 * on PHP < 8.1 failing quietly (mysqli's old default report mode swallows the error
+	 * into getLastErrno(), which is what the "could not be strengthened" message below was
+	 * for) and on PHP 8.1+ as an uncaught mysqli_sql_exception that crashes every page
+	 * load. Only use a key length when the column actually still needs one.
 	 */
-	$sql = sprintf("ALTER TABLE `%s` ADD UNIQUE KEY `flightEntryID` (`flightEntryID`(20));",$prefix."judging_flights");
+	$db_conn->where('table_schema', $database);
+	$db_conn->where('table_name', $prefix."judging_flights");
+	$db_conn->where('column_name', 'flightEntryID');
+	$row_flight_entry_type = $db_conn->getOne('information_schema.columns', 'data_type AS col_type');
+
+	$flight_entry_key_length = "(20)";
+	if ((isset($row_flight_entry_type['col_type'])) && (!preg_match('/text|blob|char/i', $row_flight_entry_type['col_type']))) $flight_entry_key_length = "";
+
+	$sql = sprintf("ALTER TABLE `%s` ADD UNIQUE KEY `flightEntryID` (`flightEntryID`%s);",$prefix."judging_flights",$flight_entry_key_length);
 	$result = $db_conn->rawQuery($sql);
 	if ($db_conn->getLastErrno() === 0) $v3100_update .= "<li>Strengthened judging table assignments to prevent an entry from ever being recorded on two tables at once.</li>";
 	else {
-		$v3100_update .= "<li class=\"text-danger\">Judging table assignments could NOT be strengthened against duplicate records. Please contact support.</li>";
+		$v3100_update .= "<li class=\"text-danger\">Judging table assignments could NOT be strengthened against duplicate records. Please contact support. <strong class=\"text-warning\">Error: ".htmlspecialchars($db_conn->getLastError())."</strong></li>";
 		$error_count++;
 	}
 
