@@ -194,13 +194,13 @@ if ($action == "add") {
 
   if ($totalRows_entry_info > 0) {
 
-    if ($_SESSION['prefsStyleSet'] == "BJCP2025") {
-        $first_character = mb_substr($row_entry_info['brewCategorySort'], 0, 1);
-        if ($first_character == "C") $chosen_style_set = "BJCP2025";
-        else $chosen_style_set = "BJCP2021";
-    }
-
-    elseif ($_SESSION['prefsStyleSet'] == "BJCP2026") {
+    if (($_SESSION['prefsStyleSet'] == "BJCP2025") || ($_SESSION['prefsStyleSet'] == "BJCP2026")) {
+        // Mead and Cider are each resolvable by their own group-code prefix
+        // regardless of which of these two composite names is currently
+        // configured - BJCP2026 is a strict superset of BJCP2025 plus mead,
+        // so an existing mead entry shouldn't lose its mead-ness just because
+        // the competition's style-set preference was reverted/left at
+        // BJCP2025. See GitHub issue #1787.
         $first_character = mb_substr($row_entry_info['brewCategorySort'], 0, 1);
         if ($first_character == "M") $chosen_style_set = "BJCP2026";
         elseif ($first_character == "C") $chosen_style_set = "BJCP2025";

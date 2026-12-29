@@ -53,7 +53,8 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 		}
 
 		// Honeypot check - if filled, it's a bot (silently fail)
-		if (!empty($_POST['website'])) {
+		if (!empty($_POST['fax_number'])) {
+		    error_log("Contact form anti-spam: honeypot field filled, blocked submission from ".$ip_address);
 		    $redirect = $base_url."index.php?view=your+mom&msg=19";
 		    $redirect = prep_redirect_link($redirect);
 		    $redirect_go_to = sprintf("Location: %s", $redirect);
@@ -78,6 +79,7 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 
 			// Too fast - likely a bot; silently fail
 			if ($time_taken < MIN_SUBMISSION_TIME) {
+			    error_log("Contact form anti-spam: submitted in ".$time_taken."s (min ".MIN_SUBMISSION_TIME."s), blocked submission from ".$ip_address);
 			    $redirect = $base_url."index.php?view=your+mom&msg=19";
 			    $redirect = prep_redirect_link($redirect);
 			    $redirect_go_to = sprintf("Location: %s", $redirect);
@@ -112,6 +114,7 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 		}
 
 		if ($spam_count > 0) {
+			error_log("Contact form anti-spam: spam pattern matched (".$spam_count." pattern(s)), blocked submission from ".$ip_address);
 			$redirect = $base_url."index.php?view=your+mom&msg=19";
 			$redirect = prep_redirect_link($redirect);
 			$redirect_go_to = sprintf("Location: %s", $redirect);
@@ -125,6 +128,7 @@ if (isset($_SERVER['HTTP_REFERER'])) {
 
 		// Suspicious behavior - likely a bot
 		if ($mouse_movements < MIN_MOUSE_MOVEMENTS || $key_presses < MIN_KEY_PRESSES) {
+		    error_log("Contact form anti-spam: ".$mouse_movements." mouse move(s) / ".$key_presses." keypress(es) (min ".MIN_MOUSE_MOVEMENTS."/".MIN_KEY_PRESSES."), blocked submission from ".$ip_address);
 		    $redirect = $base_url."index.php?view=your+mom&msg=19";
 		    $redirect = prep_redirect_link($redirect);
 		    $redirect_go_to = sprintf("Location: %s", $redirect);
