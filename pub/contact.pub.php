@@ -120,7 +120,7 @@ elseif ($show_contact_form) {
 
         <form id="contact-form" class="justify-content-center hide-loader-form-submit needs-validation" name="contact-form" method="post" action="<?php echo $base_url; ?>includes/process.inc.php?dbTable=<?php echo $contacts_db_table; ?>&section=contact-pub&action=email" novalidate>
 
-            <input type="text" name="website" class="pooh-bear" tabindex="-1" autocomplete="off">
+            <input type="text" name="fax_number" class="pooh-bear" tabindex="-1" autocomplete="off" aria-hidden="true" readonly>
             <input type="hidden" name="form_token" id="form_token" value="">
             <input type="hidden" name="form_loaded_time" id="form_loaded_time" value="">
             <input type="hidden" name="user_session_token" value ="<?php if (isset($_SESSION['user_session_token'])) echo htmlspecialchars($_SESSION['user_session_token'], ENT_QUOTES, 'UTF-8'); ?>">
