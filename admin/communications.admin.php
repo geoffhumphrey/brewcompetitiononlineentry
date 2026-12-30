@@ -24,20 +24,40 @@ if ((!isset($_SESSION['loginUsername'])) || ((isset($_SESSION['loginUsername']))
 
 require_once (LIB.'communications.lib.php');
 
-// Piggybacked here too, same as admin/default.admin.php's Dashboard hook - an admin who only
-// ever visits this page (never the Dashboard) would otherwise never trigger a drain at all.
-if (table_exists($prefix."mail_queue")) {
-    include_once (PROCESS.'process_mail_queue.inc.php');
-    drain_mail_queue();
-}
-
 $process_url = $base_url."includes/process.inc.php?action=communications&dbTable=default";
 $csrf_token = isset($_SESSION['user_session_token']) ? htmlspecialchars($_SESSION['user_session_token'], ENT_QUOTES, 'UTF-8') : '';
+
+// Piggybacked here too, same as admin/default.admin.php's Dashboard hook - an admin who only
+// ever visits this page (never the Dashboard) would otherwise never trigger a drain at all.
+// Gated behind the stale-queue check below - a bulk batch that's been sitting pending for 24h+
+// holds off the WHOLE drain (transactional rows included) until the admin either continues it
+// (comm_drain_proceed, a one-shot bypass for this one request) or halts the stale communication,
+// rather than letting it keep silently draining unattended in the background.
+$comm_stale_queue = array();
+if (table_exists($prefix."mail_queue")) {
+    include_once (PROCESS.'process_mail_queue.inc.php');
+    $comm_stale_queue = (empty($_GET['comm_drain_proceed'])) ? comm_stale_pending_queue() : array();
+    if (empty($comm_stale_queue)) drain_mail_queue();
+}
+
+// comm_in_process_remaining only tracks recipients never attempted in the one synchronous pass a
+// send runs in - it's always 0 once that pass finishes, even when plenty of its recipients are
+// still sitting in mail_queue waiting on the account-wide send budget. Both the Manage list's
+// Status column and the Edit view's editability check need that queue reality instead, so pull
+// it once here, up front, for both to share.
+$db_conn->where('queue_status', 'pending');
+$db_conn->where('queue_comm_id', 0, '>');
+$db_conn->groupBy('queue_comm_id');
+$rows_pending_queue = $db_conn->get($mail_queue_db_table, null, "queue_comm_id, COUNT(*) as pending_count");
+$pending_queue_by_comm = array();
+foreach ($rows_pending_queue as $row_pending_queue) $pending_queue_by_comm[(int)$row_pending_queue['queue_comm_id']] = (int)$row_pending_queue['pending_count'];
 
 $comm_row = null;
 $comm_groups_selected = array();
 $comm_individuals_selected = array();
 $comm_blocks_selected = array();
+$comm_is_queued = FALSE;
+$comm_is_locked = FALSE;
 
 if (($action == "edit") && ($id > 0)) {
     $db_conn->where('id', (int)$id);
@@ -48,6 +68,17 @@ if (($action == "edit") && ($id > 0)) {
         $comm_individuals_selected = (is_array($audience)) && (isset($audience['individuals'])) ? $audience['individuals'] : array();
         $comm_blocks_selected = json_decode((string)$comm_row['comm_blocks'], true);
         if (!is_array($comm_blocks_selected)) $comm_blocks_selected = array();
+        // A Halted communication has its own separate Unflag-and-Resume recovery path (which
+        // itself re-sends) - this editability check is only for the plain "still draining" case,
+        // and drives the "still queued" banner's wording specifically, which doesn't apply once
+        // Halted (that case gets its own red banner above instead).
+        $comm_is_queued = (!empty($pending_queue_by_comm[(int)$comm_row['id']])) && ($comm_row['comm_flagged'] != 1);
+        // The Compose form itself must stay locked for BOTH cases though - a Halted communication
+        // left editable would let Send Now bypass Unflag-and-Resume, re-resolving the audience
+        // fresh while the original halted batch's never-attempted recipients stay sitting in
+        // mail_queue, now unflagged and eligible to drain on their own - any recipient in both
+        // sets would then be emailed twice.
+        $comm_is_locked = ($comm_is_queued) || ($comm_row['comm_flagged'] == 1);
     }
 }
 
@@ -57,9 +88,12 @@ if (($action == "edit") && ($id > 0)) {
 $comm_signature_value = ($comm_row) && ($comm_row['comm_signature'] !== null) ? $comm_row['comm_signature'] : comm_default_signature();
 
 $group_labels = array(
-    "judges" => "All Judges",
-    "stewards" => "All Stewards",
-    "staff" => "All Staff",
+    "judges" => "Available Judges",
+    "stewards" => "Available Stewards",
+    "staff" => "Available Staff",
+    "assigned_judges" => "Assigned Judges",
+    "assigned_stewards" => "Assigned Stewards",
+    "assigned_staff" => "Assigned Staff",
     "participants" => "All Participants",
     "participants_with_entries" => "Participants with Entries",
     "participants_non_paid" => "Participants with Non-Paid Entries"
@@ -89,9 +123,53 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
 
 ?>
 
-<div class="container-fluid">
+<?php if (!empty($comm_stale_queue)) { ?>
+<div class="modal fade" id="staleQueueModal" tabindex="-1" role="dialog" aria-labelledby="staleQueueModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="staleQueueModalLabel"><span class="fa fa-exclamation-triangle text-warning"></span> Communications Waiting Over 24 Hours</h4>
+            </div>
+            <div class="modal-body">
+                <p>The communication(s) below still have recipients waiting in the send queue from more than 24 hours ago - the account-wide send budget has been holding them back the whole time. Review each one: halt it if it shouldn't go out anymore, or continue to keep draining it as budget allows.</p>
+                <table class="table table-condensed">
+                    <thead><tr><th>Communication</th><th>Waiting</th><th>Recipients</th><th></th></tr></thead>
+                    <tbody>
+                    <?php
+                    $send_queue_count = 0;
+                    foreach ($comm_stale_queue as $stale) {
+                    $send_queue_count++;
+                    ?>
+                        <tr>
+                            <td><?php echo h($stale['comm_title']); ?></td>
+                            <td><?php echo (int)floor((time() - $stale['oldest_created_at']) / 3600); ?> hours</td>
+                            <td><?php echo (int)$stale['pending_count']; ?></td>
+                            <td>
+                                <form method="post" action="<?php echo h($process_url); ?>&amp;filter=halt_stale" style="display:inline">
+                                    <input type="hidden" name="user_session_token" value="<?php echo $csrf_token; ?>">
+                                    <input type="hidden" name="comm_id" value="<?php echo (int)$stale['comm_id']; ?>">
+                                    <button type="button" class="btn btn-xs btn-danger" data-confirm="Stop &ldquo;<?php echo h($stale['comm_title']); ?>&rdquo;? Its remaining <?php echo (int)$stale['pending_count']; ?> queued recipient(s) will NOT be sent until you unflag it.">Stop</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Review <?php if ($send_queue_count > 1) echo "All Messages"; ?> Later</button>
+                <a href="<?php echo h($_SERVER['REQUEST_URI'].((strpos($_SERVER['REQUEST_URI'], '?') !== false) ? '&' : '?').'comm_drain_proceed=1'); ?>" class="btn btn-primary">Continue <?php if ($send_queue_count > 1) echo "(Send All Messages)"; else echo "Sending"; ?></a>
+            </div>
+        </div>
+    </div>
+</div>
+<script>$(function() { $('#staleQueueModal').modal({show: true}); });</script>
+<?php } ?>
 
 <?php if ($action == "edit") { ?>
+
+    <div class="bcoem-admin-element"><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=communications" class="btn btn-default"><span class="fa fa-arrow-circle-left"></span> Communications Center</a></div>
 
     <h2><?php echo ($comm_row) ? "Edit Communication" : "Compose"; ?></h2>
 
@@ -112,10 +190,23 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
     </div>
     <?php } ?>
 
+    <?php if ($comm_is_queued) { ?>
+    <div class="alert alert-warning">
+        <span class="fa fa-clock"></span> <strong><?php echo (int)$pending_queue_by_comm[(int)$comm_row['id']]; ?> recipient(s)</strong> from this communication's last send are still waiting in the queue (held back by your account-wide send budget). It can't be edited or sent again until that queue finishes draining - editing wouldn't change what's already queued, and sending again would email some recipients twice. You can still view it below, or cancel the queued recipients so they won't receive it and this communication becomes editable again.
+        <form method="post" action="<?php echo h($process_url); ?>&amp;filter=cancel_queued" style="display:inline">
+            <input type="hidden" name="user_session_token" value="<?php echo $csrf_token; ?>">
+            <input type="hidden" name="comm_id" value="<?php echo (int)$comm_row['id']; ?>">
+            <button type="button" class="btn btn-xs btn-danger" data-confirm="Cancel sending to the <?php echo (int)$pending_queue_by_comm[(int)$comm_row['id']]; ?> recipient(s) still waiting in the queue for this communication? They will NOT receive this email.">Cancel Queued Recipients</button>
+        </form>
+    </div>
+    <?php } ?>
+
     <form data-toggle="validator" role="form" class="form-horizontal" method="post" action="<?php echo h($process_url); ?>&amp;filter=save_draft" novalidate>
         <input type="hidden" name="user_session_token" value="<?php echo $csrf_token; ?>">
         <input type="hidden" name="comm_id" value="<?php echo ($comm_row) ? (int)$comm_row['id'] : 0; ?>">
         <input type="hidden" name="comm_confirmed" value="<?php echo (isset($_GET['confirm_count'])) ? '1' : '0'; ?>">
+
+        <fieldset <?php if ($comm_is_locked) echo "disabled"; ?>>
 
         <div class="form-group">
             <label for="comm_title" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Title</label>
@@ -144,7 +235,7 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
                     </label>
                 </div>
                 <?php } ?>
-                <div class="help-block">Groups are resolved fresh at send time, not when a draft is saved.</div>
+                <div class="help-block">Groups are resolved fresh at send time, not when a draft is saved. <strong>Available Judges/Stewards/Staff</strong> reaches anyone who indicated they're willing to serve in that role. <strong>Assigned Judges/Stewards/Staff</strong> reaches only the narrower, already-vetted pool that actual judge or stewards table assignments are made from.</div>
             </div>
         </div>
 
@@ -177,7 +268,7 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
             <div class="col-lg-8 col-md-8 col-sm-8 col-xs-12">
                 <textarea class="form-control" id="comm_message" name="comm_message" rows="10"><?php echo ($comm_row) ? $comm_row['comm_message'] : ''; ?></textarea>
                 <div class="help-block">
-                    <p>The following Merge Tags are available in Individual sending mode only: <code>[first-name]</code>, <code>[last-name]</code>, <code>[email]</code>, <code>[phone]</code>, <code>[address]</code>, <code>[club]</code> (if declared), <code>[competition-name]</code>, <code>[competition-link]</code>, <code>[dropoff-locations]</code>, <code>[judging-sessions]</code>, <code>[non-judging-sessions]</code>.</p>
+                    <p>The following Merge Tags are available in Individual sending mode only: <code>[first-name]</code>, <code>[last-name]</code>, <code>[email]</code>, <code>[phone]</code>, <code>[address]</code>, <code>[club]</code> (if declared), <code>[competition-name]</code>, <code>[competition-link]</code>, <code>[dropoff-locations]</code>, <code>[judging-sessions]</code>, <code>[non-judging-sessions]</code>, <code>[logo]</code> (your competition's logo, inserted as an image wherever you place the tag).</p>
                     <p>Merge tags are unique, text-based identifiers that correspond to competition-wide or individual recipient account data such as first name, last name, email, etc.</p>
                 </div>
             </div>
@@ -219,24 +310,55 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
                 </div>
                 <?php } ?>
                 <div class="checkbox">
-                    <label><input type="checkbox" name="comm_blocks[]" value="table_assignments" <?php if (in_array("table_assignments", $comm_blocks_selected)) echo "checked"; ?>> Each recipient's own Table Assignment(s) <small>(only applies to Judges/Stewards)</small></label>
+                    <label><input type="checkbox" name="comm_blocks[]" value="table_assignments" <?php if (in_array("table_assignments", $comm_blocks_selected)) echo "checked"; ?>> Each recipient's own Table Assignment(s) <small>(only applies to Judges or Stewards)</small></label>
+                </div>
+                <div class="checkbox">
+                    <label><input type="checkbox" name="comm_blocks[]" value="availability_judges" <?php if (in_array("availability_judges", $comm_blocks_selected)) echo "checked"; ?>> Each recipient's own Availability &ndash; Judges <small>(only applies to participants who indicated they're available to serve as a Judge)</small></label>
+                </div>
+                <div class="checkbox">
+                    <label><input type="checkbox" name="comm_blocks[]" value="availability_stewards" <?php if (in_array("availability_stewards", $comm_blocks_selected)) echo "checked"; ?>> Each recipient's own Availability &ndash; Stewards <small>(only applies to participants who indicated they're available to serve as a Steward)</small></label>
                 </div>
                 <div class="help-block">Compiled per-recipient and appended below your message. Not available in BCC mode.</div>
             </div>
         </div>
 
+        </fieldset>
+
         <div class="form-group">
             <div class="col-lg-offset-2 col-lg-6 col-md-offset-3 col-md-6 col-sm-offset-4 col-sm-8 col-xs-12">
-                <button type="submit" formaction="<?php echo h($process_url); ?>&amp;filter=save_draft" class="btn btn-default">Save Draft</button>
+                <button type="submit" formaction="<?php echo h($process_url); ?>&amp;filter=save_draft" class="btn btn-default" <?php if ($comm_is_locked) echo "disabled"; ?>>Save Draft</button>
                 <button type="button" id="comm_preview_btn" class="btn btn-default"><span class="fa fa-eye"></span> Preview Email</button>
-                <button type="button" id="comm_send_now_btn" class="btn btn-primary" data-toggle="modal" data-target="#comm-send-confirm">Send Now</button>
-                <button type="submit" id="comm_send_submit" formaction="<?php echo h($process_url); ?>&amp;filter=send" style="display:none" aria-hidden="true" tabindex="-1">Send Now</button>
+                <button type="button" id="comm_send_now_btn" class="btn btn-primary" data-toggle="modal" data-target="#comm-send-confirm" <?php if ($comm_is_locked) echo "disabled"; ?>>Send Now</button>
+                <button type="submit" id="comm_send_submit" formaction="<?php echo h($process_url); ?>&amp;filter=send" style="display:none" aria-hidden="true" tabindex="-1" <?php if ($comm_is_locked) echo "disabled"; ?>>Send Now</button>
                 <a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=communications" class="btn btn-link">Cancel</a>
                 <span class="text-danger" id="comm_preview_error" style="display:none; margin-left:10px;"></span>
             </div>
         </div>
 
     </form>
+
+    <?php if ($comm_is_locked) { ?>
+    <script>
+    // <fieldset disabled> above covers every plain form control, but TinyMCE replaces
+    // comm_message/comm_signature with its own iframe-based editor outside that fieldset's
+    // native disabled-state propagation, so it has to be set read-only separately, once each
+    // editor finishes initializing (tinymce.init() runs asynchronously - see
+    // js_includes/tinymce-init.min.js).
+    (function() {
+        var ids = ['comm_message', 'comm_signature'];
+        function setReadonly() {
+            var remaining = [];
+            ids.forEach(function(id) {
+                if (typeof tinymce === 'undefined') { remaining.push(id); return; }
+                var editor = tinymce.get(id);
+                if (editor) editor.setMode('readonly'); else remaining.push(id);
+            });
+            if (remaining.length > 0) { ids = remaining; setTimeout(setReadonly, 200); }
+        }
+        setReadonly();
+    })();
+    </script>
+    <?php } ?>
 
     <!-- Preview plumbing: a hidden form POSTs the live (unsaved) Compose fields into a hidden
          named iframe - admin/preview_communication.admin.php renders the real email HTML there,
@@ -361,6 +483,11 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
         // from scratch on every change (group checkboxes, individuals, send mode) rather than
         // tracked incrementally, so there's no running tally that can ever drift out of sync with
         // what's actually checked.
+        // This script re-syncs comm_send_now_btn's disabled state from scratch on every change,
+        // which would otherwise silently clear the server-rendered disabled attribute the
+        // $comm_is_locked check (PHP, above) sets for a communication that's still queued or
+        // Halted - that lock has to be folded in here too, not just left to the initial page render.
+        var commIsLocked = <?php echo json_encode((bool)$comm_is_locked); ?>;
         var commSendLimitHourly = <?php echo json_encode($comm_send_limit_hourly); ?>;
         var commSendLimitDaily = <?php echo json_encode($comm_send_limit_daily); ?>;
         var hardCap = null;
@@ -395,7 +522,7 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
                 else { if (animate) $(warningBox).fadeOut('fast'); else $(warningBox).hide(); }
             }
 
-            if (sendNowBtn) sendNowBtn.disabled = exceeds;
+            if (sendNowBtn) sendNowBtn.disabled = commIsLocked || exceeds;
 
         }
 
@@ -559,16 +686,8 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
     $db_conn->orderBy('comm_date', 'DESC');
     $all_comms = $db_conn->get($communications_db_table);
 
-    // comm_in_process_remaining only tracks recipients never attempted in the one synchronous
-    // pass a send runs in - it's always 0 once that pass finishes, even when plenty of its
-    // recipients are still sitting in mail_queue waiting on the account-wide send budget. The
-    // Status column needs that queue reality instead, so pull it as its own lookup.
-    $db_conn->where('queue_status', 'pending');
-    $db_conn->where('queue_comm_id', 0, '>');
-    $db_conn->groupBy('queue_comm_id');
-    $rows_pending_queue = $db_conn->get($mail_queue_db_table, null, "queue_comm_id, COUNT(*) as pending_count");
-    $pending_queue_by_comm = array();
-    foreach ($rows_pending_queue as $row_pending_queue) $pending_queue_by_comm[(int)$row_pending_queue['queue_comm_id']] = (int)$row_pending_queue['pending_count'];
+    // $pending_queue_by_comm was already pulled up top, shared with the Edit view's
+    // editability check.
 
     if (isset($_GET['msg']) && ($_GET['msg'] == 1)) {
 
@@ -591,7 +710,7 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
             echo "<div class=\"alert alert-danger\"><span class=\"fa fa-lg fa-times-circle\"></span> <strong>Sending failed for all ".$failed_n." recipient(s).</strong> Check your SMTP settings (Site Preferences &rarr; Email Sending / Contact Display Preferences) and try again.</div>";
         }
         elseif (($queued_n == 0) && ($skipped_n > 0)) {
-            echo "<div class=\"alert alert-warning\"><span class=\"fa fa-lg fa-exclamation-triangle\"></span> <strong>No emails were sent.</strong> Every recipient's selected content (Entries/Results/Table Assignments) was empty, so sending was skipped for all ".$skipped_n." of them.</div>";
+            echo "<div class=\"alert alert-warning\"><span class=\"fa fa-lg fa-exclamation-triangle\"></span> <strong>No emails were sent.</strong> Every recipient's selected content (Entries/Results/Table Assignments/Availability) was empty, so sending was skipped for all ".$skipped_n." of them.</div>";
         }
 
         if ($queued_n > 0) {
@@ -651,11 +770,17 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
             <tr>
                 <td><?php echo h($comm['comm_title']); ?></td>
                 <td>
-                    <?php if ($comm['comm_flagged'] == 1) { ?><span class="label label-danger">Halted</span>
-                    <?php } elseif ($comm['comm_draft'] == 1) { ?><span class="label label-default">Draft</span>
-                    <?php } elseif ($comm['comm_in_process'] == 1) { ?><span class="label label-info">Sending</span>
-                    <?php } elseif (!empty($pending_queue_by_comm[(int)$comm['id']])) { ?><span class="label label-primary">Queued</span>
-                    <?php } else { ?><span class="label label-success">Sent</span>
+                    <?php if ($comm['comm_flagged'] == 1) { ?><span class="text-danger"><span class="fa fa-ban"></span> Stopped</span>
+                    <?php } elseif ($comm['comm_draft'] == 1) { ?><span class="text-muted"><span class="fa fas fa-pen-to-square"></span> Draft</span>
+                    <?php } elseif ($comm['comm_in_process'] == 1) { ?><span class="text-info"><span class="fa fa-spinner fa-spin"></span> Sending</span>
+                    <?php } elseif (!empty($pending_queue_by_comm[(int)$comm['id']])) { ?><span class="text-primary"><span class="fa fa-clock"></span> Queued</span>
+                        <form method="post" action="<?php echo h($process_url); ?>&amp;filter=cancel_queued" style="display:inline">
+                            <input type="hidden" name="user_session_token" value="<?php echo $csrf_token; ?>">
+                            <input type="hidden" name="comm_id" value="<?php echo (int)$comm['id']; ?>">
+                            <button type="button" class="btn btn-xs btn-danger" style="margin-left:5px;" data-confirm="Cancel sending to the <?php echo (int)$pending_queue_by_comm[(int)$comm['id']]; ?> recipient(s) still waiting in the queue for this communication? They will NOT receive this email.">Cancel Queue</button>
+                        </form>
+                    <?php } elseif ($comm['comm_cancelled'] == 1) { ?><span class="text-muted"><span class="fa fa-times-circle"></span> Cancelled</span>
+                    <?php } else { ?><span class="text-success"><span class="fa fa-check-circle"></span> Sent</span>
                     <?php } ?>
                 </td>
                 <td><?php echo (int)$comm['comm_in_process_count']; ?> / <?php echo (int)$comm['comm_in_process_last']; ?></td>
@@ -674,5 +799,3 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
     <?php } ?>
 
 <?php } ?>
-
-</div>

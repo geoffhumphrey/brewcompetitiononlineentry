@@ -38,7 +38,7 @@ if (($session_active) && ($referrer_ok) && ($csrf_valid) && ($_SESSION['userLeve
 	if ((isset($_POST['comm_groups'])) && (is_array($_POST['comm_groups']))) {
 		foreach ($_POST['comm_groups'] as $group_key) {
 			$group_key = sterilize($group_key);
-			if (in_array($group_key, array("judges", "stewards", "staff", "participants", "participants_with_entries", "participants_non_paid"))) $post_groups[] = $group_key;
+			if (in_array($group_key, array("judges", "stewards", "staff", "assigned_judges", "assigned_stewards", "assigned_staff", "participants", "participants_with_entries", "participants_non_paid"))) $post_groups[] = $group_key;
 		}
 	}
 

@@ -43,6 +43,81 @@ function comm_contains_merge_tags($text) {
 	return FALSE;
 }
 
+/**
+ * TRUE if this communication still has at least one 'pending' mail_queue row - i.e. it's
+ * genuinely still queued, as opposed to communications.comm_in_process, which is always reset
+ * back to 0 at the end of the one synchronous pass a send runs in, even when plenty of its
+ * recipients ended up deferred into mail_queue to drain later. mail_queue rows are rendered
+ * snapshots (subject/body baked in at the time they were queued) - editing the communication can
+ * never retroactively change them, and sending again would resolve the audience fresh and
+ * create a second, overlapping batch under the same comm_id, risking recipients who are in both
+ * batches getting emailed twice. Used by admin/communications.admin.php and includes/process/
+ * process_communications.inc.php to block editing/re-sending until that queue is drained or
+ * cancelled. Deliberately does not count 'failed' rows (left behind once a communication is
+ * comm_flagged/Halted - see process_mail_queue.inc.php) - those will never fire again on their
+ * own, so they're not a staleness/duplicate risk, just leftover bookkeeping a cancel cleans up.
+ */
+function comm_has_pending_queue($comm_id) {
+
+	require (CONFIG.'config.php');
+	require (INCLUDES.'db_tables.inc.php');
+	$db_conn = new MysqliDb($connection);
+
+	$db_conn->where('queue_comm_id', $comm_id);
+	$db_conn->where('queue_status', 'pending');
+	$row = $db_conn->getOne($mail_queue_db_table, "COUNT(*) as c");
+
+	return (!empty($row)) && ((int)$row['c'] > 0);
+
+}
+
+/**
+ * Bulk mail_queue rows (queue_comm_id set) that have been sitting pending for longer than
+ * $hours_threshold - the account-wide send budget has likely been holding them back the whole
+ * time. Used to gate the admin/default.admin.php and admin/communications.admin.php auto-drain
+ * piggyback behind a warning modal (continue, or halt that communication) rather than letting
+ * it keep silently draining unattended. Already-flagged (Halted) communications are excluded -
+ * they already have their own Unflag-and-Resume recovery path, so there's no need to also nag
+ * about them here.
+ */
+function comm_stale_pending_queue($hours_threshold = 24) {
+
+	require (CONFIG.'config.php');
+	require (INCLUDES.'db_tables.inc.php');
+	$db_conn = new MysqliDb($connection);
+
+	$cutoff = time() - ($hours_threshold * 3600);
+
+	$db_conn->where('queue_status', 'pending');
+	$db_conn->where('queue_comm_id', 0, '>');
+	$db_conn->where('queue_created_at', $cutoff, '<');
+	$db_conn->groupBy('queue_comm_id');
+	$rows_queue = $db_conn->get($mail_queue_db_table, null, "queue_comm_id, COUNT(*) as pending_count, MIN(queue_created_at) as oldest_created_at");
+
+	if (empty($rows_queue)) return array();
+
+	$stale = array();
+
+	foreach ($rows_queue as $row_queue) {
+
+		$db_conn->where('id', (int)$row_queue['queue_comm_id']);
+		$row_comm = $db_conn->getOne($communications_db_table, "comm_title, comm_flagged");
+
+		if ((!$row_comm) || ($row_comm['comm_flagged'] == 1)) continue;
+
+		$stale[] = array(
+			'comm_id' => (int)$row_queue['queue_comm_id'],
+			'comm_title' => $row_comm['comm_title'],
+			'pending_count' => (int)$row_queue['pending_count'],
+			'oldest_created_at' => (int)$row_queue['oldest_created_at']
+		);
+
+	}
+
+	return $stale;
+
+}
+
 // Shared brewer columns every recipient-resolving query below pulls, so every recipient row
 // (regardless of which group matched it) has what comm_substitute_tags() needs for
 // [email]/[phone]/[address]/[club] without a separate per-recipient lookup.
@@ -68,8 +143,8 @@ function comm_format_brewer_address($row) {
  * person matched on ("judge","steward","staff","participant"), used only for display, not for
  * re-filtering.
  *
- * $group_key one of: "judges", "stewards", "staff", "participants",
- * "participants_with_entries", "participants_non_paid".
+ * $group_key one of: "judges", "stewards", "staff", "assigned_judges", "assigned_stewards",
+ * "assigned_staff", "participants", "participants_with_entries", "participants_non_paid".
  */
 function comm_resolve_group($group_key) {
 
@@ -95,7 +170,39 @@ function comm_resolve_group($group_key) {
 				'phone' => $row['brewerPhone1'],
 				'address' => comm_format_brewer_address($row),
 				'club' => $row['brewerClubs'],
-				'type' => substr($group_key, 0, -1)
+				'type' => ($group_key == "judges") ? "judge" : (($group_key == "stewards") ? "steward" : "staff")
+			);
+		}
+
+	}
+
+	// "judges"/"stewards"/"staff" above are the self-declared willingness pool
+	// (brewerJudge/brewerSteward/brewerStaff = 'Y' on the brewer table itself - anyone who said
+	// they're willing, whether or not they've actually been put on the roster). These three are
+	// the narrower, already-vetted pool assignments are actually made from: rows in the staff
+	// table (added via Admin > Participants' "Make Staff/Judge/Steward" actions) with the
+	// matching staff_judge/staff_steward/staff_staff flag set - same distinction and join
+	// includes/db/output_email_export.db.php's "judges"/"stewards"/"staff" filters already draw
+	// (there, confusingly, under the SAME group names this function uses for the willingness
+	// pool above - no relation between the two naming schemes).
+	elseif (in_array($group_key, array("assigned_judges", "assigned_stewards", "assigned_staff"))) {
+
+		$column = ($group_key == "assigned_judges") ? "staff_judge" : (($group_key == "assigned_stewards") ? "staff_steward" : "staff_staff");
+		$type = ($group_key == "assigned_judges") ? "judge" : (($group_key == "assigned_stewards") ? "steward" : "staff");
+
+		$sql = sprintf("SELECT br.uid, br.%s FROM %s br, %s s WHERE s.%s = 1 AND s.uid = br.uid;", str_replace(', ', ', br.', COMM_RECIPIENT_BREWER_COLUMNS), $brewer_db_table, $staff_db_table, $column);
+		$rows = $db_conn->rawQuery($sql);
+
+		foreach ($rows as $row) {
+			if (empty($row['brewerEmail'])) continue;
+			$recipients[] = array(
+				'id' => $row['uid'],
+				'name' => trim($row['brewerFirstName'].' '.$row['brewerLastName']),
+				'email' => $row['brewerEmail'],
+				'phone' => $row['brewerPhone1'],
+				'address' => comm_format_brewer_address($row),
+				'club' => $row['brewerClubs'],
+				'type' => $type
 			);
 		}
 
@@ -317,10 +424,6 @@ function comm_block_table_assignments($user_id) {
 
 	require (CONFIG.'config.php');
 	require (INCLUDES.'db_tables.inc.php');
-	// table_location($table_id,...,"known-id") resolves a judging_locations.id (t.tableLocation
-	// is an FK, not a display string - see lib/common.lib.php) into "Location Name, formatted
-	// date/time", already used the same way by includes/db/admin_judging_assign.db.php.
-	if (!function_exists('table_location')) include (LIB.'common.lib.php');
 	$db_conn = new MysqliDb($connection);
 
 	$sql = sprintf("SELECT a.assignTable, a.assignment, a.assignRound, a.assignRoles, t.tableName, t.tableLocation, t.tableNumber FROM %s a, %s t WHERE a.bid = ? AND a.assignment IN ('J','S') AND t.id = a.assignTable ORDER BY t.tableNumber ASC;", $judging_assignments_db_table, $judging_tables_db_table);
@@ -329,7 +432,7 @@ function comm_block_table_assignments($user_id) {
 	if (empty($rows)) return "";
 
 	$html = "<p><strong>Your Table Assignment(s)</strong></p>\r\n".COMM_BLOCK_TABLE_OPEN;
-	$html .= "<tr><th align='left'>Table</th><th align='left'>Role</th><th align='left'>Location &amp; Date/Time</th></tr>\r\n";
+	$html .= "<tr><th align='left'>Table</th><th align='left'>Role</th><th align='left'>Location Name</th><th align='left'>Location Address</th><th align='left'>Date/Time</th></tr>\r\n";
 	foreach ($rows as $row) {
 
 		$role = ($row['assignment'] == 'J') ? 'Judge' : 'Steward';
@@ -345,12 +448,120 @@ function comm_block_table_assignments($user_id) {
 			if (!empty($role_designations)) $role .= " (".implode(", ", $role_designations).")";
 		}
 
-		// table_location()'s result embeds judgingLocName, which is HTMLPurifier-sanitized at
-		// save time (includes/process/process_judging_locations.inc.php) - already safe to echo
-		// raw in body context, same as comm_message/comm_signature elsewhere in this file.
-		$location_date_time = (!empty($row['tableLocation'])) ? table_location($row['tableLocation'], $_SESSION['prefsDateFormat'], $_SESSION['prefsTimeZone'], $_SESSION['prefsTimeFormat'], "known-id") : "";
-		$html .= sprintf("<tr><td>%s &ndash; %s</td><td>%s</td><td>%s</td></tr>\r\n", h($row['tableNumber']), h($row['tableName']), $role, $location_date_time);
+		$location = (!empty($row['tableLocation'])) ? comm_resolve_location($row['tableLocation']) : array();
+		$html .= sprintf("<tr><td>%s &ndash; %s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>\r\n", h($row['tableNumber']), h($row['tableName']), $role, isset($location['name']) ? $location['name'] : '', isset($location['address']) ? $location['address'] : '', isset($location['date_time']) ? $location['date_time'] : '');
 	}
+	$html .= "</table>\r\n";
+
+	return $html;
+
+}
+
+/**
+ * Resolves one judging_locations.id into its name, formatted date/time, and (Traditional
+ * sessions only - judgingLocType 0, "a single day in a central location" per
+ * admin/judging_locations.admin.php - a Distributed session's judgingLocation is per-steward
+ * drop-off/pickup detail, not one central address worth printing here) street address, as
+ * separate values - unlike table_location() (lib/common.lib.php), which bundles name+date/time
+ * into one comma-joined string, omits the timezone, and never returns the address at all,
+ * comm_block_table_assignments()/comm_block_availability_judges()/
+ * comm_block_availability_stewards() below need these apart, in their own table columns, with
+ * the timezone abbreviation included (via getTimeZoneDateTime()'s "date-time" return format,
+ * lib/date_time.lib.php - "date-time-no-gmt" is what table_location() uses instead). Returns
+ * array() if the location no longer exists.
+ */
+function comm_resolve_location($location_id) {
+
+	require (CONFIG.'config.php');
+	require (INCLUDES.'db_tables.inc.php');
+	if (!function_exists('getTimeZoneDateTime')) include (LIB.'date_time.lib.php');
+	$db_conn = new MysqliDb($connection);
+
+	$db_conn->where('id', $location_id);
+	$row_location = $db_conn->getOne($judging_locations_db_table, "judgingLocName, judgingDate, judgingLocType, judgingLocation");
+
+	if (empty($row_location)) return array();
+
+	return array(
+		'name' => $row_location['judgingLocName'],
+		'date_time' => getTimeZoneDateTime($_SESSION['prefsTimeZone'], $row_location['judgingDate'], $_SESSION['prefsDateFormat'], $_SESSION['prefsTimeFormat'], "long", "date-time"),
+		// judgingLocation is HTMLPurifier-sanitized at save time (includes/process/
+		// process_judging_locations.inc.php), same as judgingLocName above - already safe to
+		// echo raw in body context.
+		'address' => ($row_location['judgingLocType'] == "0") ? $row_location['judgingLocation'] : ''
+	);
+
+}
+
+/**
+ * Compiles a recipient's own stated judging availability into an HTML table - the judging
+ * locations/sessions they marked "Y" to via brewerJudgeLocation ("Y-<judging_locations.id>,
+ * N-<id>,..." - same format pub/register.pub.php and pub/brewer.pub.php write, parsed the same
+ * way available_at_location() in lib/common.lib.php already does). This is the brewer's own
+ * stated willingness to judge, not an actual table assignment - see
+ * comm_block_table_assignments() above for that - and it isn't mutually exclusive with
+ * comm_block_availability_stewards() below: a brewer can mark themselves willing to judge
+ * and/or steward. Returns "" when the recipient has marked no location "Y" - see
+ * comm_block_entries() above for why the caller treats that as "don't send".
+ */
+function comm_block_availability_judges($user_id) {
+
+	require (CONFIG.'config.php');
+	require (INCLUDES.'db_tables.inc.php');
+	$db_conn = new MysqliDb($connection);
+
+	$db_conn->where('uid', $user_id);
+	$row_brewer = $db_conn->getOne($brewer_db_table, "brewerJudgeLocation");
+
+	if (empty($row_brewer['brewerJudgeLocation'])) return "";
+
+	$rows_html = "";
+	foreach (explode(",", $row_brewer['brewerJudgeLocation']) as $entry) {
+		if (strpos($entry, "Y-") !== 0) continue;
+		$location = comm_resolve_location(substr($entry, 2));
+		if (empty($location)) continue;
+		$rows_html .= sprintf("<tr><td>%s</td><td>%s</td></tr>\r\n", $location['name'], $location['date_time']);
+	}
+
+	if ($rows_html === "") return "";
+
+	$html = "<p><strong>Your Judging Availability</strong></p>\r\n".COMM_BLOCK_TABLE_OPEN;
+	$html .= "<tr><th align='left'>Location</th><th align='left'>Date/Time</th></tr>\r\n";
+	$html .= $rows_html;
+	$html .= "</table>\r\n";
+
+	return $html;
+
+}
+
+/**
+ * Same as comm_block_availability_judges() above, for the recipient's stewarding availability
+ * (brewerStewardLocation).
+ */
+function comm_block_availability_stewards($user_id) {
+
+	require (CONFIG.'config.php');
+	require (INCLUDES.'db_tables.inc.php');
+	$db_conn = new MysqliDb($connection);
+
+	$db_conn->where('uid', $user_id);
+	$row_brewer = $db_conn->getOne($brewer_db_table, "brewerStewardLocation");
+
+	if (empty($row_brewer['brewerStewardLocation'])) return "";
+
+	$rows_html = "";
+	foreach (explode(",", $row_brewer['brewerStewardLocation']) as $entry) {
+		if (strpos($entry, "Y-") !== 0) continue;
+		$location = comm_resolve_location(substr($entry, 2));
+		if (empty($location)) continue;
+		$rows_html .= sprintf("<tr><td>%s</td><td>%s</td></tr>\r\n", $location['name'], $location['date_time']);
+	}
+
+	if ($rows_html === "") return "";
+
+	$html = "<p><strong>Your Stewarding Availability</strong></p>\r\n".COMM_BLOCK_TABLE_OPEN;
+	$html .= "<tr><th align='left'>Location</th><th align='left'>Date/Time</th></tr>\r\n";
+	$html .= $rows_html;
 	$html .= "</table>\r\n";
 
 	return $html;
@@ -372,31 +583,48 @@ function mail_queue_drain_token() {
 
 /**
  * Concatenates the selected auto-append content blocks (by key: "entries", "results",
- * "table_assignments") for one recipient, in a fixed order, below the admin's authored message.
+ * "table_assignments", "availability_judges", "availability_stewards") for one recipient, in a
+ * fixed order, below the admin's authored message.
  *
- * Returns FALSE (strictly, never "") if any SELECTED block compiled to zero rows for this
- * recipient - the caller must then skip sending to this recipient entirely, rather than send an
- * email that promised that content and delivered none. Returns "" (not FALSE) when no blocks
- * were selected at all - there's no promised content to fall short of, so sending proceeds.
+ * Entries/Results/Table Assignments are each individually mandatory: picking one means the
+ * admin wants only recipients who actually have that content, so an empty one skips the
+ * recipient entirely (returns FALSE - see below). Availability - Judges/Stewards are the one
+ * pairing explicitly NOT mutually exclusive (a recipient can be willing to judge, steward, both,
+ * or neither) - so when both are selected for one send (e.g. a single reminder meant to reach a
+ * mixed judge/steward audience), an empty one is just omitted rather than disqualifying a
+ * recipient who only has the other.
+ *
+ * Returns FALSE (strictly, never "") if any SELECTED mandatory block compiled to zero rows for
+ * this recipient, or if every selected block (mandatory or availability) came back empty - the
+ * caller must then skip sending to this recipient entirely, rather than send an email that
+ * promised content and delivered none. Returns "" (not FALSE) when no blocks were selected at
+ * all - there's no promised content to fall short of, so sending proceeds.
  */
 function comm_compile_blocks($block_keys, $user_id) {
 
 	if (empty($block_keys)) return "";
 
 	$html = "";
+	$any_block_selected = FALSE;
 
 	foreach (array("entries", "results", "table_assignments") as $block_key) {
-
 		if (!in_array($block_key, $block_keys)) continue;
-
+		$any_block_selected = TRUE;
 		if ($block_key == "entries") $part = comm_block_entries($user_id);
 		elseif ($block_key == "results") $part = comm_block_results($user_id);
 		else $part = comm_block_table_assignments($user_id);
-
 		if ($part === "") return FALSE;
 		$html .= $part;
-
 	}
+
+	foreach (array("availability_judges", "availability_stewards") as $block_key) {
+		if (!in_array($block_key, $block_keys)) continue;
+		$any_block_selected = TRUE;
+		$part = ($block_key == "availability_judges") ? comm_block_availability_judges($user_id) : comm_block_availability_stewards($user_id);
+		$html .= $part;
+	}
+
+	if (($any_block_selected) && ($html === "")) return FALSE;
 
 	return $html;
 
@@ -560,6 +788,8 @@ function comm_tag_non_judging_sessions() {
  */
 function comm_substitute_tags($text, $recipient) {
 
+	require (CONFIG.'config.php');
+
 	$name_parts = explode(' ', trim($recipient['name']), 2);
 	$first_name = $name_parts[0];
 	$last_name = isset($name_parts[1]) ? $name_parts[1] : '';
@@ -581,12 +811,25 @@ function comm_substitute_tags($text, $recipient) {
 		'[competition-link]' => $competition_link
 	);
 
-	// These three are competition-wide, not per-recipient - only resolved (and queried) when the
-	// message actually uses them, so a send that doesn't reference drop-off/session info never
-	// pays for those lookups at all.
+	// These four are competition-wide, not per-recipient - only resolved (and queried, for the
+	// first three) when the message actually uses them, so a send that doesn't reference
+	// drop-off/session info or the logo never pays for those lookups at all.
 	if (strpos($text, '[dropoff-locations]') !== FALSE) $replacements['[dropoff-locations]'] = comm_tag_dropoff_locations();
 	if (strpos($text, '[judging-sessions]') !== FALSE) $replacements['[judging-sessions]'] = comm_tag_judging_sessions();
 	if (strpos($text, '[non-judging-sessions]') !== FALSE) $replacements['[non-judging-sessions]'] = comm_tag_non_judging_sessions();
+
+	// contestLogo (set in $_SESSION at login/competition-switch, from contest_info.contestLogo)
+	// is just the filename - same convention every other hotlink to it in this codebase follows
+	// (e.g. sections/sidebar.sec.php, index.pub.php): $base_url."user_images/".filename, only
+	// when the file actually exists on disk. Resolves straight to a ready-made <img> tag (same
+	// height='150' sizing process_email.inc.php/process_brewer.inc.php/
+	// process_users_register.inc.php already use for a logo dropped into a transactional email)
+	// rather than the bare URL, so the admin doesn't have to hand-build an <img> around it - h()'d
+	// per those same call sites' own comments ("contestLogo is purify()-only (no sterilize()) -
+	// needs h() in src='...'").
+	if (strpos($text, '[logo]') !== FALSE) {
+		$replacements['[logo]'] = ((!empty($_SESSION['contestLogo'])) && (file_exists(USER_IMAGES.$_SESSION['contestLogo']))) ? "<img src='".h($base_url."user_images/".$_SESSION['contestLogo'])."' height='150'>" : '';
+	}
 
 	return str_replace(array_keys($replacements), array_values($replacements), $text);
 

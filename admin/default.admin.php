@@ -36,10 +36,19 @@ if ($_SESSION['prefsEval'] == 1) {
 // is piggybacked here, on the admin dashboard every top-level/admin user already loads - a
 // cheap no-op once the queue is empty. Also exposed as a repeat-safe endpoint
 // (ajax/drain_mail_queue.ajax.php) for admins who do have real server/task-scheduler cron.
+// Gated behind the stale-queue check below - a bulk Communications Center batch that's been
+// sitting pending for 24h+ holds off the WHOLE drain (transactional rows included) until the
+// admin either continues it (comm_drain_proceed, a one-shot bypass for this one request) or
+// halts the stale communication, rather than letting it keep silently draining unattended.
+$comm_stale_queue = array();
 if (table_exists($prefix."mail_queue")) {
     include_once (PROCESS.'process_mail_queue.inc.php');
-    drain_mail_queue();
+    if (!function_exists('comm_stale_pending_queue')) require_once (LIB.'communications.lib.php');
+    $comm_stale_queue = (empty($_GET['comm_drain_proceed'])) ? comm_stale_pending_queue() : array();
+    if (empty($comm_stale_queue)) drain_mail_queue();
 }
+$comm_process_url = $base_url."includes/process.inc.php?action=communications&dbTable=default";
+$comm_csrf_token = isset($_SESSION['user_session_token']) ? htmlspecialchars($_SESSION['user_session_token'], ENT_QUOTES, 'UTF-8') : '';
 
 $show_best = FALSE;
 if (($row_limits['prefsShowBestBrewer'] != 0) || ($row_limits['prefsShowBestClub'] != 0)) {
@@ -223,6 +232,50 @@ if ($totalRows_tables > 0) {
 if ($row_prefs['prefsEmailSMTP'] == 3) echo "<div class=\"alert alert-warning\"><p><i class=\"fa fa-lg fa-exclamation-circle\"></i> <strong>As of version 3.0.0, a valid email address and SMTP credentials are required to send emails via the BCOE&amp;M application.</strong> To keep the email sending functionality employed by this installation previously, expand the Preferences section below and select Email Sending to enable the associated functions by providing the necessary credentials. This message will appear here until the email sending functionality has been enabled or disabled.</p></div>";
 
 ?>
+
+<?php if (!empty($comm_stale_queue)) { ?>
+<div class="modal fade" id="staleQueueModal" tabindex="-1" role="dialog" aria-labelledby="staleQueueModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="staleQueueModalLabel"><span class="fa fa-exclamation-triangle text-warning"></span> Communications Waiting Over 24 Hours</h4>
+            </div>
+            <div class="modal-body">
+                <p>The communication(s) below still have recipients waiting in the send queue from more than 24 hours ago - the account-wide send budget has been holding them back the whole time. Review each one: halt it if it shouldn't go out anymore, or continue to keep draining it as budget allows.</p>
+                <table class="table table-condensed">
+                    <thead><tr><th>Communication</th><th>Waiting</th><th>Recipients</th><th></th></tr></thead>
+                    <tbody>
+                    <?php
+                    $send_queue_count = 0;
+                    foreach ($comm_stale_queue as $stale) { 
+                    $send_queue_count++;
+                    ?>
+                        <tr>
+                            <td><?php echo h($stale['comm_title']); ?></td>
+                            <td><?php echo (int)floor((time() - $stale['oldest_created_at']) / 3600); ?> hours</td>
+                            <td><?php echo (int)$stale['pending_count']; ?></td>
+                            <td>
+                                <form method="post" action="<?php echo h($comm_process_url); ?>&amp;filter=halt_stale" style="display:inline">
+                                    <input type="hidden" name="user_session_token" value="<?php echo $comm_csrf_token; ?>">
+                                    <input type="hidden" name="comm_id" value="<?php echo (int)$stale['comm_id']; ?>">
+                                    <button type="button" class="btn btn-xs btn-danger" data-confirm="Stop &ldquo;<?php echo h($stale['comm_title']); ?>&rdquo;? Its remaining <?php echo (int)$stale['pending_count']; ?> queued recipient(s) will NOT be sent until you unflag it.">Stop</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Review <?php if ($send_queue_count > 1) echo "All Messages"; ?> Later</button>
+                <a href="<?php echo h($_SERVER['REQUEST_URI'].((strpos($_SERVER['REQUEST_URI'], '?') !== false) ? '&' : '?').'comm_drain_proceed=1'); ?>" class="btn btn-primary">Continue <?php if ($send_queue_count > 1) echo "(Send All Messages)"; else echo "Sending"; ?></a>
+            </div>
+        </div>
+    </div>
+</div>
+<script>$(function() { $('#staleQueueModal').modal({show: true}); });</script>
+<?php } ?>
 
 <script src="https://cdn.jsdelivr.net/npm/driver.js@latest/dist/driver.js.iife.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@latest/dist/driver.css"/>

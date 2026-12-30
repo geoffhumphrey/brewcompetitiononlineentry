@@ -61,7 +61,7 @@ else {
 	if ((isset($_POST['comm_blocks'])) && (is_array($_POST['comm_blocks']))) {
 		foreach ($_POST['comm_blocks'] as $block_key) {
 			$block_key = sterilize($block_key);
-			if (in_array($block_key, array("entries", "results", "table_assignments"))) $post_blocks[] = $block_key;
+			if (in_array($block_key, array("entries", "results", "table_assignments", "availability_judges", "availability_stewards"))) $post_blocks[] = $block_key;
 		}
 	}
 	if ((in_array("results", $post_blocks)) && ((!isset($_SESSION['prefsDisplayWinners'])) || ($_SESSION['prefsDisplayWinners'] != 'Y'))) {
@@ -136,8 +136,14 @@ else {
 	<p class="small text-muted" style="margin-bottom:2px;"><strong>Subject:</strong> <?php echo h($subject); ?></p>
 	<p class="small text-muted" style="margin-bottom:10px;"><strong>To:</strong> <?php echo $recipient_display; ?></p>
 
-	<?php if ($skipped_notice) { ?>
-	<div class="alert alert-warning"><span class="fa fa-exclamation-triangle"></span> This recipient's selected content (Entries/Results/Table Assignments) is currently empty - in a real send, they'd be skipped entirely rather than receiving this.</div>
+	<?php if ($skipped_notice) {
+		$block_labels = array("entries" => "Entries", "results" => "Results", "table_assignments" => "Table Assignments", "availability_judges" => "Availability - Judges", "availability_stewards" => "Availability - Stewards");
+		$selected_block_labels = array();
+		foreach ($post_blocks as $block_key) {
+			if (isset($block_labels[$block_key])) $selected_block_labels[] = $block_labels[$block_key];
+		}
+	?>
+	<div class="alert alert-warning"><span class="fa fa-exclamation-triangle"></span> This recipient's selected content (<?php echo h(implode("/", $selected_block_labels)); ?>) is currently empty - in a real send, they'd be skipped entirely rather than receiving this.</div>
 	<?php } ?>
 
 	<iframe style="width:100%; height:65vh; border:1px solid #ddd;" srcdoc="<?php echo htmlspecialchars($body, ENT_QUOTES, 'UTF-8'); ?>"></iframe>

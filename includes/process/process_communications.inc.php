@@ -71,6 +71,51 @@ if (empty($comm_errors)) {
 
 	}
 
+	// --------------------------- Halt a communication flagged stale (24h+) by the admin/default.admin.php or ------------------------------- //
+	// --------------------------- admin/communications.admin.php stale-queue warning modal ------------------------------- //
+
+	elseif ($filter == "halt_stale") {
+
+		if ($comm_id > 0) {
+			$db_conn->where('id', $comm_id);
+			$result = $db_conn->update($communications_db_table, array('comm_flagged' => 1, 'comm_consecutive_failures' => COMM_CONSECUTIVE_FAILURE_LIMIT));
+			if (!$result) $comm_errors[] = $db_conn->getLastError();
+		}
+
+		// Sends back to wherever the admin actually clicked Halt from (Dashboard or Comms
+		// Center), not the Comms Center Manage view every other filter below defaults to.
+		if (!empty($_SERVER['HTTP_REFERER'])) $redirect = $_SERVER['HTTP_REFERER'];
+
+	}
+
+	// --------------------------- Cancel a communication's still-queued recipients ------------------------------- //
+
+	elseif ($filter == "cancel_queued") {
+
+		if ($comm_id > 0) {
+
+			// Clears every remaining bulk mail_queue row for this communication - both still-
+			// pending (never attempted) and failed (left behind by the Halted flow above) - so
+			// nothing from this batch can ever fire again, stale content included.
+			$db_conn->where('queue_comm_id', $comm_id);
+			$result = $db_conn->delete($mail_queue_db_table);
+
+			if ($result !== FALSE) {
+				$db_conn->where('id', $comm_id);
+				$db_conn->update($communications_db_table, array(
+					'comm_in_process' => 0,
+					'comm_in_process_remaining' => 0,
+					'comm_consecutive_failures' => 0,
+					'comm_flagged' => 0,
+					'comm_cancelled' => 1
+				));
+			}
+			else $comm_errors[] = $db_conn->getLastError();
+
+		}
+
+	}
+
 	// --------------------------- Duplicate a past communication into a new draft ------------------------------- //
 
 	elseif ($filter == "duplicate") {
@@ -98,7 +143,8 @@ if (empty($comm_errors)) {
 					'comm_in_process_remaining' => 0,
 					'comm_in_process_last' => 0,
 					'comm_consecutive_failures' => 0,
-					'comm_flagged' => 0
+					'comm_flagged' => 0,
+					'comm_cancelled' => 0
 				);
 				$new_id = $db_conn->insert($communications_db_table, $data);
 				if ($new_id) $redirect = $base_url."index.php?section=admin&go=communications&action=edit&id=".$new_id;
@@ -114,6 +160,25 @@ if (empty($comm_errors)) {
 
 	elseif (($filter == "save_draft") || ($filter == "send")) {
 
+		// A Halted communication has its own separate Unflag-and-Resume recovery path (the
+		// "unflag" branch above) - editing/sending it directly instead would re-resolve the
+		// audience fresh while the original halted batch's never-attempted recipients stay
+		// sitting in mail_queue, now unflagged and eligible to drain on their own, so anyone in
+		// both sets would be emailed twice. See comm_has_pending_queue()'s own docblock
+		// (lib/communications.lib.php) for why a queued batch blocks editing/re-sending at all.
+		if ($comm_id > 0) {
+			$db_conn->where('id', $comm_id);
+			$row_comm_existing = $db_conn->getOne($communications_db_table, "comm_flagged");
+			if ($row_comm_existing) {
+				if ($row_comm_existing['comm_flagged'] == 1) {
+					$comm_errors[] = "This communication was halted after consecutive send failures - it can't be edited or sent again until you unflag it (see the Unflag and Resume button above).";
+				}
+				elseif (comm_has_pending_queue($comm_id)) {
+					$comm_errors[] = "This communication still has recipients waiting in the send queue from an earlier send - it can't be edited or sent again until that queue finishes draining, or you cancel the queued recipients.";
+				}
+			}
+		}
+
 		$comm_title = substr(sterilize(trim((string)($_POST['comm_title'] ?? ''))), 0, 250);
 		$comm_reply_to = trim(sterilize((string)($_POST['comm_reply_to'] ?? '')));
 		$comm_message = $purifier->purify((string)($_POST['comm_message'] ?? ''));
@@ -128,7 +193,7 @@ if (empty($comm_errors)) {
 		if ((isset($_POST['comm_groups'])) && (is_array($_POST['comm_groups']))) {
 			foreach ($_POST['comm_groups'] as $group_key) {
 				$group_key = sterilize($group_key);
-				if (in_array($group_key, array("judges", "stewards", "staff", "participants", "participants_with_entries", "participants_non_paid"))) $post_groups[] = $group_key;
+				if (in_array($group_key, array("judges", "stewards", "staff", "assigned_judges", "assigned_stewards", "assigned_staff", "participants", "participants_with_entries", "participants_non_paid"))) $post_groups[] = $group_key;
 			}
 		}
 
@@ -152,18 +217,41 @@ if (empty($comm_errors)) {
 		if ((isset($_POST['comm_blocks'])) && (is_array($_POST['comm_blocks']))) {
 			foreach ($_POST['comm_blocks'] as $block_key) {
 				$block_key = sterilize($block_key);
-				if (in_array($block_key, array("entries", "results", "table_assignments"))) $post_blocks[] = $block_key;
+				if (in_array($block_key, array("entries", "results", "table_assignments", "availability_judges", "availability_stewards"))) $post_blocks[] = $block_key;
 			}
 		}
 
-		// Results can't be offered before they're published, and Table Assignments only makes
-		// sense when the audience actually includes Judges and/or Stewards - matches the gates
-		// the Compose UI itself enforces, re-checked here independently.
+		// Results can't be offered before they're published, and Table Assignments/Availability
+		// only make sense when the audience actually includes the role(s) they're about - either
+		// a role-based group (self-declared-willingness or its narrower assigned-pool
+		// counterpart), or an individually hand-picked recipient who happens to be that role
+		// themselves (checked below; an individual pick carries no group checkbox of its own, so
+		// checking $post_groups alone would silently drop the block for e.g. a judge added only
+		// via the Individuals picker). Matches the gates the Compose UI itself enforces, re-checked
+		// here independently.
 		if ((in_array("results", $post_blocks)) && ((!isset($_SESSION['prefsDisplayWinners'])) || ($_SESSION['prefsDisplayWinners'] != 'Y'))) {
 			$post_blocks = array_diff($post_blocks, array("results"));
 		}
-		if ((in_array("table_assignments", $post_blocks)) && (empty(array_intersect(array("judges", "stewards"), $post_groups)))) {
+
+		$post_individuals_has_judge = FALSE;
+		$post_individuals_has_steward = FALSE;
+		if (!empty($post_individuals)) {
+			$db_conn->where('uid', $post_individuals, 'in');
+			$db_conn->where('brewerJudge', 'Y');
+			$post_individuals_has_judge = ((int)$db_conn->getValue($brewer_db_table, "COUNT(*)") > 0);
+			$db_conn->where('uid', $post_individuals, 'in');
+			$db_conn->where('brewerSteward', 'Y');
+			$post_individuals_has_steward = ((int)$db_conn->getValue($brewer_db_table, "COUNT(*)") > 0);
+		}
+
+		if ((in_array("table_assignments", $post_blocks)) && (empty(array_intersect(array("judges", "stewards", "assigned_judges", "assigned_stewards"), $post_groups))) && (!$post_individuals_has_judge) && (!$post_individuals_has_steward)) {
 			$post_blocks = array_diff($post_blocks, array("table_assignments"));
+		}
+		if ((in_array("availability_judges", $post_blocks)) && (empty(array_intersect(array("judges", "assigned_judges"), $post_groups))) && (!$post_individuals_has_judge)) {
+			$post_blocks = array_diff($post_blocks, array("availability_judges"));
+		}
+		if ((in_array("availability_stewards", $post_blocks)) && (empty(array_intersect(array("stewards", "assigned_stewards"), $post_groups))) && (!$post_individuals_has_steward)) {
+			$post_blocks = array_diff($post_blocks, array("availability_stewards"));
 		}
 		// A shared BCC body can't be personalized per-recipient - same reasoning the plan
 		// applies to hiding the tag picker in this mode applies equally to content blocks.
@@ -195,7 +283,8 @@ if (empty($comm_errors)) {
 					'comm_blocks' => $comm_blocks_json,
 					'comm_send_mode' => $comm_send_mode,
 					'comm_draft' => 1,
-					'comm_date' => time()
+					'comm_date' => time(),
+					'comm_cancelled' => 0
 				);
 
 				if ($comm_id > 0) {
@@ -263,7 +352,8 @@ if (empty($comm_errors)) {
 						'comm_blocks' => $comm_blocks_json,
 						'comm_send_mode' => $comm_send_mode,
 						'comm_draft' => 1,
-						'comm_date' => time()
+						'comm_date' => time(),
+						'comm_cancelled' => 0
 					);
 
 					if ($comm_id > 0) {
@@ -306,7 +396,8 @@ if (empty($comm_errors)) {
 						'comm_in_process_last' => $recipients_count,
 						'comm_in_process_date' => time(),
 						'comm_consecutive_failures' => 0,
-						'comm_flagged' => 0
+						'comm_flagged' => 0,
+						'comm_cancelled' => 0
 					);
 
 					if ($comm_id > 0) {
