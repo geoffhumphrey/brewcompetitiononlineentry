@@ -42,6 +42,12 @@ if (empty($comm_errors)) {
 	$config_html_purifier = HTMLPurifier_Config::createDefault();
 	$purifier = new HTMLPurifier($config_html_purifier);
 
+	// comm_created_by/comm_sent_by store this admin's stable chc_users.id, not their
+	// user_name - user_name is the admin's email address and gets re-normalized/overwritten
+	// on every login (includes/logincheck.inc.php), so it's not a durable identifier.
+	$db_conn->where('user_name', $_SESSION['loginUsername']);
+	$current_admin_id = (int)$db_conn->getValue($users_db_table, "id");
+
 	// Delete/duplicate are plain GET links (admin/communications.admin.php's Actions column,
 	// matching every other admin list's Edit/Delete icon-link convention) - save_draft/send
 	// stay POST forms and keep posting comm_id there, so both sources are checked.
@@ -123,7 +129,7 @@ if (empty($comm_errors)) {
 		if ($comm_id > 0) {
 
 			$db_conn->where('id', $comm_id);
-			$row_comm = $db_conn->getOne($communications_db_table, "comm_title, comm_reply_to, comm_audience, comm_message, comm_signature, comm_blocks, comm_send_mode");
+			$row_comm = $db_conn->getOne($communications_db_table, "comm_title, comm_reply_to, comm_audience, comm_message, comm_signature, comm_blocks, comm_send_mode, comm_purpose");
 
 			if ($row_comm) {
 
@@ -136,6 +142,7 @@ if (empty($comm_errors)) {
 					'comm_signature' => $row_comm['comm_signature'],
 					'comm_blocks' => $row_comm['comm_blocks'],
 					'comm_send_mode' => $row_comm['comm_send_mode'],
+					'comm_purpose' => $row_comm['comm_purpose'],
 					'comm_draft' => 1,
 					'comm_date' => time(),
 					'comm_in_process' => 0,
@@ -144,7 +151,8 @@ if (empty($comm_errors)) {
 					'comm_in_process_last' => 0,
 					'comm_consecutive_failures' => 0,
 					'comm_flagged' => 0,
-					'comm_cancelled' => 0
+					'comm_cancelled' => 0,
+					'comm_created_by' => $current_admin_id
 				);
 				$new_id = $db_conn->insert($communications_db_table, $data);
 				if ($new_id) $redirect = $base_url."index.php?section=admin&go=communications&action=edit&id=".$new_id;
@@ -168,13 +176,19 @@ if (empty($comm_errors)) {
 		// (lib/communications.lib.php) for why a queued batch blocks editing/re-sending at all.
 		if ($comm_id > 0) {
 			$db_conn->where('id', $comm_id);
-			$row_comm_existing = $db_conn->getOne($communications_db_table, "comm_flagged");
+			$row_comm_existing = $db_conn->getOne($communications_db_table, "comm_flagged, comm_draft, comm_in_process, comm_cancelled");
 			if ($row_comm_existing) {
 				if ($row_comm_existing['comm_flagged'] == 1) {
 					$comm_errors[] = "This communication was halted after consecutive send failures - it can't be edited or sent again until you unflag it (see the Unflag and Resume button above).";
 				}
 				elseif (comm_has_pending_queue($comm_id)) {
 					$comm_errors[] = "This communication still has recipients waiting in the send queue from an earlier send - it can't be edited or sent again until that queue finishes draining, or you cancel the queued recipients.";
+				}
+				// Same "Sent" condition the Manage list's Status column uses (its final else
+				// branch) - once a communication has fully gone out, it's done: not editable and
+				// not re-sendable. Duplicate/Delete remain the only actions available for it.
+				elseif (($row_comm_existing['comm_draft'] != 1) && ($row_comm_existing['comm_in_process'] != 1) && ($row_comm_existing['comm_cancelled'] != 1)) {
+					$comm_errors[] = "This communication has already been sent and can no longer be edited. Duplicate it to send a similar message.";
 				}
 			}
 		}
@@ -184,6 +198,7 @@ if (empty($comm_errors)) {
 		$comm_message = $purifier->purify((string)($_POST['comm_message'] ?? ''));
 		$comm_signature = $purifier->purify((string)($_POST['comm_signature'] ?? ''));
 		$comm_send_mode = (isset($_POST['comm_send_mode'])) && ($_POST['comm_send_mode'] == 'bcc') ? 'bcc' : 'individual';
+		$comm_purpose = (isset($_POST['comm_purpose'])) && ($_POST['comm_purpose'] == 'promotional') ? 'promotional' : 'transactional';
 
 		if (($comm_reply_to !== '') && (!filter_var($comm_reply_to, FILTER_VALIDATE_EMAIL))) {
 			$comm_errors[] = "The Reply-To address is not a valid email address.";
@@ -282,6 +297,7 @@ if (empty($comm_errors)) {
 					'comm_signature' => $comm_signature,
 					'comm_blocks' => $comm_blocks_json,
 					'comm_send_mode' => $comm_send_mode,
+					'comm_purpose' => $comm_purpose,
 					'comm_draft' => 1,
 					'comm_date' => time(),
 					'comm_cancelled' => 0
@@ -299,6 +315,7 @@ if (empty($comm_errors)) {
 					$data['comm_in_process_last'] = 0;
 					$data['comm_consecutive_failures'] = 0;
 					$data['comm_flagged'] = 0;
+					$data['comm_created_by'] = $current_admin_id;
 					$result = $db_conn->insert($communications_db_table, $data);
 					if ($result) $comm_id = $result;
 				}
@@ -332,7 +349,14 @@ if (empty($comm_errors)) {
 
 				}
 
-				if (empty($recipients)) $comm_errors[] = "No valid recipients were found for the selected audience.";
+				// CAN-SPAM requires a valid physical postal address in commercial (Promotional)
+				// email - rather than silently omit it, a Promotional send is blocked outright
+				// until one is configured. Transactional sends are unaffected.
+				if (($comm_purpose == 'promotional') && (trim((string)($_SESSION['prefsCommMailingAddress'] ?? '')) === '')) {
+					$comm_errors[] = "A mailing address must be configured in Site Preferences (Communications Center) before a Promotional communication can be sent.";
+				}
+
+				elseif (empty($recipients)) $comm_errors[] = "No valid recipients were found for the selected audience.";
 
 				elseif ($bcc_hard_cap_exceeded) {
 					$comm_errors[] = sprintf("The total number of recipients you've chosen (%d) exceeds the %s send limit (%d). Because you've chosen BCC as your Sending Mode, this message can't be sent and can't be queued - a BCC send is a single all-or-nothing transaction, so it can never fit within that limit no matter when you try again. Switch Sending Mode to Individual so some emails can send now and the rest queue automatically for later.", count($recipients), $limit_label, $hard_cap);
@@ -351,6 +375,7 @@ if (empty($comm_errors)) {
 						'comm_signature' => $comm_signature,
 						'comm_blocks' => $comm_blocks_json,
 						'comm_send_mode' => $comm_send_mode,
+						'comm_purpose' => $comm_purpose,
 						'comm_draft' => 1,
 						'comm_date' => time(),
 						'comm_cancelled' => 0
@@ -368,6 +393,7 @@ if (empty($comm_errors)) {
 						$data['comm_in_process_last'] = 0;
 						$data['comm_consecutive_failures'] = 0;
 						$data['comm_flagged'] = 0;
+						$data['comm_created_by'] = $current_admin_id;
 						$comm_id = $db_conn->insert($communications_db_table, $data);
 					}
 
@@ -388,6 +414,7 @@ if (empty($comm_errors)) {
 						'comm_signature' => $comm_signature,
 						'comm_blocks' => $comm_blocks_json,
 						'comm_send_mode' => $comm_send_mode,
+						'comm_purpose' => $comm_purpose,
 						'comm_draft' => 0,
 						'comm_date' => time(),
 						'comm_in_process' => 1,
@@ -397,7 +424,8 @@ if (empty($comm_errors)) {
 						'comm_in_process_date' => time(),
 						'comm_consecutive_failures' => 0,
 						'comm_flagged' => 0,
-						'comm_cancelled' => 0
+						'comm_cancelled' => 0,
+						'comm_sent_by' => $current_admin_id
 					);
 
 					if ($comm_id > 0) {
@@ -405,6 +433,7 @@ if (empty($comm_errors)) {
 						$db_conn->update($communications_db_table, $data);
 					}
 					else {
+						$data['comm_created_by'] = $current_admin_id;
 						$comm_id = $db_conn->insert($communications_db_table, $data);
 					}
 
@@ -450,7 +479,7 @@ if (empty($comm_errors)) {
 								// recipient to personalize against (same reasoning the compose UI uses to
 								// hide the tag picker and auto-append blocks in this mode). The signature
 								// isn't per-recipient either, so it's still appended as authored.
-								$mail->Body = comm_wrap_email_body($comm_message.$comm_signature, (!empty($comm_reply_to)) ? $comm_reply_to : $from_email);
+								$mail->Body = comm_wrap_email_body($comm_message.$comm_signature, (!empty($comm_reply_to)) ? $comm_reply_to : $from_email, $comm_purpose);
 								$sent_ok = sendPHPMailerMessageDirect($mail);
 							} catch (\Exception $e) {
 								$sent_ok = FALSE;
@@ -507,7 +536,7 @@ if (empty($comm_errors)) {
 									'queue_from_name' => blank_to_null($from_name),
 									'queue_reply_to' => blank_to_null($comm_reply_to),
 									'queue_subject' => comm_substitute_tags($comm_title, $recipient),
-									'queue_body' => comm_wrap_email_body($personal_body, (!empty($comm_reply_to)) ? $comm_reply_to : $from_email),
+									'queue_body' => comm_wrap_email_body($personal_body, (!empty($comm_reply_to)) ? $comm_reply_to : $from_email, $comm_purpose),
 									'queue_status' => 'pending',
 									'queue_created_at' => time()
 								));
@@ -524,7 +553,7 @@ if (empty($comm_errors)) {
 								if (!empty($comm_reply_to)) $mail->addReplyTo($comm_reply_to);
 								$mail->Subject = comm_substitute_tags($comm_title, $recipient);
 								$mail->isHTML(true);
-								$mail->Body = comm_wrap_email_body($personal_body, (!empty($comm_reply_to)) ? $comm_reply_to : $from_email);
+								$mail->Body = comm_wrap_email_body($personal_body, (!empty($comm_reply_to)) ? $comm_reply_to : $from_email, $comm_purpose);
 								$result = sendPHPMailerMessage($mail, 20, $comm_id);
 							} catch (\Exception $e) {
 								$result = "failed";

@@ -5907,6 +5907,66 @@ function eval_exits($eid="default",$method="default",$dbTable) {
 }
 
 /**
+ * Returns a single token usable to view every judge's evaluation of this entry
+ * with no login session (see eval/db.eval.php's anonymous-access branch, which
+ * checks a URL token against each evaluation row's own evalToken). An entry is
+ * commonly judged by more than one judge, each with their own evaluation row -
+ * this keeps all of those rows aligned onto ONE shared value instead of each
+ * minting its own, so a single emailed link can cover all of an entry's
+ * evaluations via view=all.
+ *
+ * Self-healing: if this entry's rows don't already agree (none have a token
+ * yet, or - e.g. from before this alignment existed - they disagree), this
+ * reconciles them on the spot by writing one canonical value to every row,
+ * rather than only fixing brand-new entries going forward.
+ *
+ * Returns "" (and writes nothing) if this entry has no evaluations yet - there
+ * is nothing to link to.
+ *
+ * @param mixed $dbTable Evaluation table to use; "default" (the usual case)
+ *   resolves to the live evaluation table. Pass an archived evaluation_<suffix>
+ *   table name to align an archived competition's data instead.
+ */
+function eval_token_for_entry($eid, $dbTable="default") {
+
+	require(CONFIG.'config.php');
+	$db_conn = new MysqliDb($connection);
+
+	if ($dbTable == "default") $dbTable = $prefix."evaluation";
+
+	$db_conn->where('eid', $eid);
+	$db_conn->orderBy('id', 'ASC');
+	$rows = $db_conn->get($dbTable, null, "id, evalToken");
+
+	if (empty($rows)) return "";
+
+	$canonical_token = "";
+	$needs_reconcile = FALSE;
+
+	foreach ($rows as $row) {
+
+		if (empty($row['evalToken'])) {
+			$needs_reconcile = TRUE;
+			continue;
+		}
+
+		if ($canonical_token === "") $canonical_token = $row['evalToken'];
+		elseif ($row['evalToken'] !== $canonical_token) $needs_reconcile = TRUE;
+
+	}
+
+	if (!$needs_reconcile) return $canonical_token;
+
+	if ($canonical_token === "") $canonical_token = bin2hex(random_bytes(32));
+
+	$db_conn->where('eid', $eid);
+	$db_conn->update($dbTable, array('evalToken' => $canonical_token));
+
+	return $canonical_token;
+
+}
+
+/**
  * Returns a SQL fragment excluding in-progress autosave drafts (evalDraft=1)
  * from an evaluation-table query - every query against real/finalized scoring
  * data should apply this. Degrades to an empty string if the evalDraft column

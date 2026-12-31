@@ -12,7 +12,6 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 
 	$eid = "";
 	$uid = "";
-	$token = "";
 	$evalSpecialIngredients = "";
 	$evalAppearanceComments = "";
 	$evalAromaComments = "";
@@ -88,7 +87,6 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 		if (!empty($row_eval_draft_reuse)) $eval_draft_reuse_id = $row_eval_draft_reuse['id'];
 	}
 	if (isset($_POST['uid'])) $uid = sterilize($_POST['uid']);
-	if (isset($_POST['token'])) $token = sterilize($_POST['token']);
 	if (isset($_POST['evalSpecialIngredients'])) $evalSpecialIngredients = $purifier->purify(sterilize($_POST['evalSpecialIngredients']));
 	if (isset($_POST['evalOtherNotes'])) $evalOtherNotes = $purifier->purify(sterilize($_POST['evalOtherNotes']));
 	if (isset($_POST['evalAromaComments'])) $evalAromaComments = $purifier->purify(sterilize($_POST['evalAromaComments']));
@@ -277,7 +275,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalFlaws' => $evalFlaws, 
 				'evalInitialDate' => time(), 
 				'evalUpdatedDate' => time(), 
-				'evalToken' => $token,
+				'evalToken' => eval_token_for_entry($eid),
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,
@@ -371,7 +369,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalIntangibles' => $evalIntangibles,
 				'evalInitialDate' => time(),
 				'evalUpdatedDate' => time(), 
-				'evalToken' => $token,
+				'evalToken' => eval_token_for_entry($eid),
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,
@@ -543,7 +541,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				'evalFlaws' => $evalFlaws, 
 				'evalInitialDate' => time(), 
 				'evalUpdatedDate' => time(), 
-				'evalToken' => $token,
+				'evalToken' => eval_token_for_entry($eid),
 				'evalTable' => $evalTable, 
 				'evalFinalScore' => $evalFinalScore, 
 				'evalMiniBOS' => $evalMiniBOS,

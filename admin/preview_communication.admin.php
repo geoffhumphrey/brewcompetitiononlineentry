@@ -50,6 +50,7 @@ else {
 	$comm_message = $purifier->purify((string)($_POST['comm_message'] ?? ''));
 	$comm_signature = $purifier->purify((string)($_POST['comm_signature'] ?? ''));
 	$comm_send_mode = (isset($_POST['comm_send_mode'])) && ($_POST['comm_send_mode'] == 'bcc') ? 'bcc' : 'individual';
+	$comm_purpose = (isset($_POST['comm_purpose'])) && ($_POST['comm_purpose'] == 'promotional') ? 'promotional' : 'transactional';
 
 	// Matches process_communications.inc.php's own from_email fallback, so the disclaimer's
 	// contact address previews exactly what the real send would use.
@@ -72,7 +73,7 @@ else {
 
 	elseif ($comm_send_mode == 'bcc') {
 		$subject = $comm_title;
-		$body = comm_wrap_email_body($comm_message.$comm_signature, $contact_email);
+		$body = comm_wrap_email_body($comm_message.$comm_signature, $contact_email, $comm_purpose);
 		$recipient_display = "All selected recipients (BCC &ndash; one shared, unpersonalized message)";
 	}
 
@@ -106,7 +107,7 @@ else {
 			$personal_body = comm_substitute_tags($comm_message, $recipient).$personal_blocks.$personal_signature;
 
 			$subject = comm_substitute_tags($comm_title, $recipient);
-			$body = comm_wrap_email_body($personal_body, $contact_email);
+			$body = comm_wrap_email_body($personal_body, $contact_email, $comm_purpose);
 			$recipient_display = h($recipient['name'])." &lt;".h($recipient['email'])."&gt;";
 
 		}

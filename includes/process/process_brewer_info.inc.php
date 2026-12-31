@@ -32,6 +32,7 @@ $brewerBreweryProd = "";
 $brewerBreweryProdMeas = "";
 $brewerJudge = "N";
 $brewerSteward = "N";
+$brewerCommOptOut = "N";
 $brewerStaff = "";
 $brewerJudgeExp = "";
 $likes = "";
@@ -124,6 +125,7 @@ if (isset($_POST['brewerBreweryProd'])) {
 
 if (isset($_POST['brewerJudge'])) $brewerJudge = sterilize($_POST['brewerJudge']);
 if (isset($_POST['brewerSteward'])) $brewerSteward = sterilize($_POST['brewerSteward']);
+if (isset($_POST['brewerCommOptOut'])) $brewerCommOptOut = sterilize($_POST['brewerCommOptOut']);
 if (($_SESSION['prefsProEdition'] == 1) && ($go == "entrant")) {
     $brewerJudge = "N";
     $brewerSteward = "N";

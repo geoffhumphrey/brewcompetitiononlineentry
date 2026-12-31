@@ -1623,6 +1623,13 @@ $(document).ready(function(){
         <div class="help-block">Maximum emails sent in any rolling 24-hour window, capped at <?php echo COMM_SEND_LIMIT_DAILY_MAX; ?>. Required to enable the Communications Center - there is no unlimited option.</div>
     </div>
 </div>
+<div class="form-group">
+    <label for="prefsCommMailingAddress" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Mailing Address</label>
+    <div class="col-lg-5 col-md-6 col-sm-8 col-xs-12">
+        <textarea class="form-control" id="prefsCommMailingAddress" name="prefsCommMailingAddress" rows="3" placeholder="e.g. Example Homebrew Club, 123 Main St, Anytown, ST 12345" <?php if (!$mail_use_own_smtp) echo "disabled"; ?>><?php if (!empty($row_prefs['prefsCommMailingAddress'])) echo $row_prefs['prefsCommMailingAddress']; ?></textarea>
+        <div class="help-block">Your organization's physical postal address. Required before any Promotional communication can be sent (CAN-SPAM Act), and appended to the footer of Promotional messages only.</div>
+    </div>
+</div>
 <?php if (($row_prefs['prefsCommunications'] == "1") && ($mail_use_own_smtp)) { ?>
 <div class="form-group">
     <label class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Scheduled Draining</label>

@@ -141,6 +141,7 @@ if ($setup_free_access == TRUE) {
 			`brewerClubs` mediumtext COLLATE utf8mb4_unicode_ci,
 			`brewerEmail` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`brewerStaff` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+			`brewerCommOptOut` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Y = opted out of all Communications Center messages',
 			`brewerSteward` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`brewerJudge` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`brewerJudgeID` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -687,6 +688,7 @@ if ($setup_free_access == TRUE) {
 			`prefsCommunications` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Enable the Communications Center. Requires the admin''s own SMTP credentials; never usable on HOSTED''s shared default account.',
 			`prefsCommSendLimitHourly` int(11) DEFAULT NULL COMMENT 'Account-wide outbound email cap per rolling hour, clamped to COMM_SEND_LIMIT_HOURLY_MAX. NULL = Communications Center unavailable.',
 			`prefsCommSendLimitDaily` int(11) DEFAULT NULL COMMENT 'Account-wide outbound email cap per rolling day, clamped to COMM_SEND_LIMIT_DAILY_MAX. NULL = Communications Center unavailable.',
+			`prefsCommMailingAddress` text COLLATE utf8mb4_unicode_ci COMMENT 'Physical postal address appended to Promotional Communications Center sends (CAN-SPAM); required before a Promotional send is allowed.',
 			`prefsWinnerDelay` int(11) DEFAULT NULL COMMENT 'Hours after last judging date beginning time to delay displaying winners',
 			`prefsDisplayScoresheets` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
 			`prefsScoresheetDelay` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Unix timestamp to display scoresheets to entrants early, ahead of the Results Display date',
@@ -951,6 +953,10 @@ if ($setup_free_access == TRUE) {
 			`comm_in_process_date` int(11) DEFAULT NULL COMMENT 'Timestamp of last batch run',
 			`comm_consecutive_failures` int(11) NOT NULL DEFAULT 0,
 			`comm_flagged` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Set true after COMM_CONSECUTIVE_FAILURE_LIMIT consecutive failures; halts further processing until an admin reviews',
+			`comm_cancelled` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Set true when an admin cancels this communication''s remaining queued/failed mail_queue rows via cancel_queued',
+			`comm_created_by` int(8) DEFAULT NULL COMMENT 'chc_users.id of the admin who first created this communication (draft or send)',
+			`comm_sent_by` int(8) DEFAULT NULL COMMENT 'chc_users.id of the admin who most recently triggered a real send of this communication',
+			`comm_purpose` enum('transactional','promotional') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'transactional' COMMENT 'CAN-SPAM classification - Promotional requires prefsCommMailingAddress to be configured and gets it appended to the email footer',
 			PRIMARY KEY (`id`)
 			) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci
 			", $communications_db_table);

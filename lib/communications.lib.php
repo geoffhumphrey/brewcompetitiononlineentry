@@ -335,6 +335,33 @@ function comm_resolve_audience($post_groups, $post_individuals) {
 
 	}
 
+	// Account-level opt-out (brewerCommOptOut='Y') - blocks every Comms Center send
+	// unconditionally, regardless of comm_purpose, no exception for Transactional/operational
+	// messages. This is the single choke point: both the real send
+	// (includes/process/process_communications.inc.php) and the audience-preview AJAX endpoint
+	// (ajax/communications_resolve_audience.ajax.php) call only this function, never
+	// comm_resolve_group() directly - so the Compose form's own per-group $group_counts estimate
+	// (admin/communications.admin.php) is NOT filtered here and can slightly overcount an
+	// opted-out recipient, same already-accepted direction as that estimate's own
+	// group/individual-overlap overcounting.
+	if (!empty($recipients)) {
+
+		$recipient_ids = array_column($recipients, 'id');
+		$db_conn->where('uid', $recipient_ids, 'in');
+		$db_conn->where('brewerCommOptOut', 'Y');
+		$rows_opted_out = $db_conn->get($brewer_db_table, null, "uid");
+
+		$opted_out_ids = array();
+		foreach ($rows_opted_out as $row_opt) $opted_out_ids[] = (int)$row_opt['uid'];
+
+		if (!empty($opted_out_ids)) {
+			foreach ($recipients as $key => $recipient) {
+				if (in_array((int)$recipient['id'], $opted_out_ids)) unset($recipients[$key]);
+			}
+		}
+
+	}
+
 	return array_values($recipients);
 
 }
@@ -377,9 +404,21 @@ function comm_block_entries($user_id) {
 
 /**
  * Compiles a recipient's own results into an HTML table. Only ever called by the caller when
- * prefsDisplayWinners == 'Y' - offering this before results are public would either render
- * empty or leak unpublished rankings. Returns "" when none of the recipient's entries have a
- * result yet - see comm_block_entries() above for why the caller treats that as "don't send".
+ * prefsDisplayWinners == 'Y' (the checkbox's own visibility gate in admin/communications.admin.php),
+ * but that alone doesn't mean results are actually out yet - this function independently re-checks
+ * the real release timing itself (same as includes/constants.inc.php's $show_scores/$show_scoresheets
+ * and eval/db.eval.php's token-access gate), since a send could happen at any time regardless of
+ * what the checkbox's visibility implied. Score and the Scoresheets link are shown once scoresheets
+ * are viewable (results release OR the earlier Scoresheet Early-Release date, whichever comes first -
+ * the score is already visible on the scoresheet itself once that's viewable, so there's no reason to
+ * additionally hide it here); Mini BOS and Result/placement stay hidden until results themselves
+ * release, since those reveal competitive standing. Mirrors the column structure of the recipient's
+ * own Entries list table (pub/brewer_entries.pub.php) in its $show_scores state: Entry #, Judging #,
+ * Name, Style, Score, Mini BOS (when prefsDisplayTableAwards is on), Result/Place - every confirmed
+ * entry is listed, not only the ones that placed, same as that table shows blank Score/Result cells
+ * rather than omitting the row. Returns "" when the recipient has no confirmed entries, or when
+ * nothing is releasable yet at all - see comm_block_entries() above for why the caller treats "" as
+ * "don't send".
  */
 function comm_block_results($user_id) {
 
@@ -387,26 +426,70 @@ function comm_block_results($user_id) {
 	require (INCLUDES.'db_tables.inc.php');
 	if (!function_exists('winner_check')) include (LIB.'common.lib.php');
 
+	$results_released = (($_SESSION['prefsDisplayWinners'] == 'Y') && (judging_winner_display($_SESSION['prefsWinnerDelay'])));
+	$scoresheets_released = ($results_released) || (($_SESSION['prefsDisplayScoresheets'] == 'Y') && (judging_winner_display($_SESSION['prefsScoresheetDelay'])));
+
+	if ((!$results_released) && (!$scoresheets_released)) return "";
+
 	$db_conn = new MysqliDb($connection);
 
 	$db_conn->where('brewBrewerID', $user_id);
 	$db_conn->where('brewConfirmed', '1');
 	$db_conn->orderBy('id', 'ASC');
-	$rows = $db_conn->get($brewing_db_table, null, "id, brewName, brewStyle");
+	$rows = $db_conn->get($brewing_db_table, null, "id, brewName, brewStyle, brewJudgingNumber");
 
 	if (empty($rows)) return "";
 
-	$rows_html = "";
+	$show_score = $scoresheets_released;
+	$show_result = $results_released;
+	$show_mini_bos = ($results_released) && ($_SESSION['prefsDisplayTableAwards'] == 1);
+
+	// Built per-row first, keeping each row's scoresheet link (or "") alongside its other
+	// cells rather than concatenated into one string yet - whether the Scoresheets column
+	// gets shown at all (below) depends on whether ANY row in this set actually has one,
+	// which isn't known until after this loop finishes.
+	$row_cells = array();
+	$any_scoresheet_link = FALSE;
 	foreach ($rows as $row) {
-		$result = winner_check($row['id'], $judging_scores_db_table, $judging_tables_db_table, $brewing_db_table, $_SESSION['prefsWinnerMethod']);
-		if (empty($result)) continue;
-		$rows_html .= sprintf("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>\r\n", h($row['id']), h($row['brewName']), h($row['brewStyle']), $result);
+		$score = ($show_score) ? score_check($row['id'], $judging_scores_db_table) : "";
+		$result = ($show_result) ? winner_check($row['id'], $judging_scores_db_table, $judging_tables_db_table, $brewing_db_table, $_SESSION['prefsWinnerMethod']) : "";
+		$scoresheet_link = "";
+		if ($scoresheets_released) {
+			// Links to every judge's evaluation of this entry via one shared, per-entry
+			// token (eval_token_for_entry() keeps all of an entry's evaluation rows
+			// aligned onto it) - works with no login, same as the in-app "View" link's
+			// view=all semantics (pub/brewer_entries.pub.php), gated by the same
+			// release-timing check at view time (eval/db.eval.php).
+			$eval_token = eval_token_for_entry($row['id']);
+			if (!empty($eval_token)) {
+				$scoresheet_link = sprintf("<a href=\"%s\" target=\"_blank\">View</a>", h($base_url."includes/output.inc.php?section=evaluation&go=default&view=all&id=".$row['id']."&token=".urlencode($eval_token)));
+				$any_scoresheet_link = TRUE;
+			}
+		}
+		$cells = sprintf("<td>%s</td>", h(sprintf("%06s", $row['id'])));
+		$cells .= sprintf("<td>%s</td>", h(sprintf("%06s", $row['brewJudgingNumber'])));
+		$cells .= sprintf("<td>%s</td>", h($row['brewName']));
+		$cells .= sprintf("<td>%s</td>", h($row['brewStyle']));
+		if ($show_score) $cells .= sprintf("<td>%s</td>", h($score));
+		if ($show_mini_bos) $cells .= sprintf("<td>%s</td>", (minibos_check($row['id'], $judging_scores_db_table)) ? "Yes" : "&nbsp;");
+		if ($show_result) $cells .= sprintf("<td>%s</td>", h($result));
+		$row_cells[] = array('cells' => $cells, 'scoresheet_link' => $scoresheet_link);
 	}
 
-	if (empty($rows_html)) return "";
+	$rows_html = "";
+	foreach ($row_cells as $row_cell) {
+		$rows_html .= "<tr>".$row_cell['cells'];
+		if ($any_scoresheet_link) $rows_html .= sprintf("<td>%s</td>", (!empty($row_cell['scoresheet_link'])) ? $row_cell['scoresheet_link'] : "&nbsp;");
+		$rows_html .= "</tr>\r\n";
+	}
 
 	$html = "<p><strong>Your Results</strong></p>\r\n".COMM_BLOCK_TABLE_OPEN;
-	$html .= "<tr><th align='left'>Entry #</th><th align='left'>Name</th><th align='left'>Style</th><th align='left'>Result</th></tr>\r\n";
+	$html .= "<tr><th align='left'>Entry #</th><th align='left'>Judging #</th><th align='left'>Name</th><th align='left'>Style</th>";
+	if ($show_score) $html .= "<th align='left'>Score</th>";
+	if ($show_mini_bos) $html .= "<th align='left'>Mini BOS</th>";
+	if ($show_result) $html .= "<th align='left'>Result</th>";
+	if ($any_scoresheet_link) $html .= "<th align='left'>Scoresheets</th>";
+	$html .= "</tr>\r\n";
 	$html .= $rows_html;
 	$html .= "</table>\r\n";
 
@@ -644,7 +727,7 @@ function comm_compile_blocks($block_keys, $user_id) {
  * isn't itself a tag - it's appended unconditionally by every call site, BCC included, since it
  * needs no per-recipient personalization.
  */
-function comm_wrap_email_body($inner_html, $contact_email = '') {
+function comm_wrap_email_body($inner_html, $contact_email = '', $comm_purpose = 'transactional') {
 
 	$competition_name = isset($_SESSION['contestName']) ? $_SESSION['contestName'] : '';
 	// contestHostWebsite is sterilize()'d at save time, same precedent as comm_substitute_tags().
@@ -652,6 +735,15 @@ function comm_wrap_email_body($inner_html, $contact_email = '') {
 
 	$disclaimer = "<p style=\"font-size: 9px; color: #888888; margin-top: 20px;\">You are receiving this email because you have an account with ".$competition_link.".";
 	if (!empty($contact_email)) $disclaimer .= " If you believe you received this message in error, please contact us at ".h($contact_email).".";
+	// Points to the account-level opt-out (brewerCommOptOut) on every send, regardless of
+	// comm_purpose - that gate blocks ALL Comms Center mail unconditionally, not just
+	// Promotional, so this instruction belongs on every message, not only Promotional ones.
+	if (!empty($competition_name)) $disclaimer .= " If you do not wish to receive any further emails from ".$competition_name.", log in and select &quot;Opt Out&quot; under Communications when you edit your account.";
+	// CAN-SPAM requires a valid physical postal address in commercial (Promotional) email -
+	// Transactional/relationship email is exempt, so the address is only appended here.
+	// prefsCommMailingAddress is sterilize()'d at save time, same precedent as contestName/
+	// contestHostWebsite above - not re-escaped here.
+	if (($comm_purpose == 'promotional') && (!empty($_SESSION['prefsCommMailingAddress']))) $disclaimer .= " ".nl2br($_SESSION['prefsCommMailingAddress']);
 	$disclaimer .= "</p>";
 
 	return "<html><body style=\"font-family: Arial, Helvetica, sans-serif; font-size: 12pt;\"><div style=\"font-family: Arial, Helvetica, sans-serif; font-size: 12pt;\">".$inner_html.$disclaimer."</div></body></html>";

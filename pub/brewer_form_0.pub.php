@@ -187,6 +187,26 @@ if (($pro_entrant) && (!$show_judge_steward_fields)) {
         </div>
     </div>
 
+    <?php
+    $comm_optout_checked = (($action == "edit") && ($row_brewer['brewerCommOptOut'] == "Y"));
+    if (session_pref_enabled('prefsCommunications', 1)) {
+    ?>
+    <div class="mb-3 row">
+        <label class="col-xs-12 col-sm-3 col-lg-2 col-form-label"><strong><?php echo $label_comm_optout; ?></strong></label>
+        <div class="col-xs-12 col-sm-9 col-lg-10">
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="brewerCommOptOut" value="N" id="brewerCommOptOut_0" <?php if (!$comm_optout_checked) echo "CHECKED"; ?>>
+                <label class="form-check-label"><?php echo $label_yes; ?></label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="brewerCommOptOut" value="Y" id="brewerCommOptOut_1" <?php if ($comm_optout_checked) echo "CHECKED"; ?>>
+                <label class="form-check-label"><?php echo $label_opt_out; ?></label>
+            </div>
+            <div class="help-block"><?php echo $brewer_text_060; ?></div>
+        </div>
+    </div>
+    <?php } ?>
+
     <!--
     <div class="mb-3 row">
         <label for="brewerPhone2" class="col-xs-12 col-sm-3 col-lg-2 col-form-label"><strong><?php if (($_SESSION['prefsProEdition'] == 1) && ($go == "entrant")) echo $label_contact." "; echo $label_phone_secondary; ?></strong></label>

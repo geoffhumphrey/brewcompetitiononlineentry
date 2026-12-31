@@ -1,4 +1,12 @@
-<?php 
+<?php
+
+// $_SESSION['userLevel'] is unset for an anonymous visitor (e.g. the token-based scoresheet
+// links now used by the Comms Center Results block) - "< 2" against an unset value compares
+// against PHP's null-to-0 coercion and is true, which would wrongly treat every anonymous
+// visitor as staff for the two checks below that mean to let staff alone bypass the
+// release-timing/entrant-identity gates - e.g. showing medal place before the Results
+// Display date to anyone with a scoresheet link, not just staff previewing early.
+$eval_head_is_staff = (isset($_SESSION['userLevel'])) && ($_SESSION['userLevel'] < 2);
 
 $beer = FALSE;
 $cider = FALSE;
@@ -137,7 +145,7 @@ $mhp_qr_data = json_encode($mhp_qr_data, JSON_NUMERIC_CHECK);
 <div class="text-center">
     <p style="margin: 5px 0; padding:0;" >
         <?php 
-        if (($_SESSION['brewerID'] == $row_entry_info['brewBrewerID']) || ($_SESSION['userLevel'] < 2)) {
+        if (($_SESSION['brewerID'] == $row_entry_info['brewBrewerID']) || ($eval_head_is_staff)) {
             echo sprintf("<strong>%s:</strong> %s %s", $label_entrant, $row_entry_info['brewBrewerFirstName'], $row_entry_info['brewBrewerLastName']);
             if (!empty($row_entry_info['brewerMHP'])) echo sprintf(" [MHP # %s]",$row_entry_info['brewerMHP']);
             echo "<span style=\"margin: 0 5px 0 5px;\">&bull;</span>";
@@ -153,7 +161,7 @@ $mhp_qr_data = json_encode($mhp_qr_data, JSON_NUMERIC_CHECK);
             <p class="text-center" style="font-size: 1.8em; padding: 5px; margin: 0; font-weight: bold;">
                 <?php if (!empty($row_eval['evalFinalScore'])) echo "<span style=\"font-size: .7em;\">".$label_assigned_score.":</span> ".$row_eval['evalFinalScore']; ?>
                 <?php 
-                if ((!empty($row_eval['evalPlace'])) && ($_SESSION['prefsDisplayWinners'] == "Y") && ($_SESSION['prefsDisplayTableAwards'] == 1) && ((judging_winner_display($_SESSION['prefsWinnerDelay'])) || ($_SESSION['userLevel'] < 2))) echo "<span style=\"margin-left: 10px; font-size: .7em;\">".$label_place.":</span> ".display_place($row_eval['evalPlace'],1); ?>
+                if ((!empty($row_eval['evalPlace'])) && ($_SESSION['prefsDisplayWinners'] == "Y") && ($_SESSION['prefsDisplayTableAwards'] == 1) && ((judging_winner_display($_SESSION['prefsWinnerDelay'])) || ($eval_head_is_staff))) echo "<span style=\"margin-left: 10px; font-size: .7em;\">".$label_place.":</span> ".display_place($row_eval['evalPlace'],1); ?>
             </p>
         </div>
     </div>

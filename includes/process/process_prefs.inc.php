@@ -444,6 +444,8 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 			if ($prefsCommSendLimitHourly !== null) $prefsCommSendLimitHourly = max(1, min(COMM_SEND_LIMIT_HOURLY_MAX, (int)$prefsCommSendLimitHourly));
 			if ($prefsCommSendLimitDaily !== null) $prefsCommSendLimitDaily = max(1, min(COMM_SEND_LIMIT_DAILY_MAX, (int)$prefsCommSendLimitDaily));
 
+			$prefsCommMailingAddress = blank_to_null(sterilize($_POST['prefsCommMailingAddress'] ?? ''));
+
 			// No "unlimited" option - sending stays unavailable until both limits are set, same
 			// as the $mail_use_own_smtp requirement just above.
 			$prefsCommunications = ((isset($_POST['prefsCommunications'])) && ($_POST['prefsCommunications'] == 1) && ($mail_use_own_smtp_save) && ($prefsCommSendLimitHourly !== null) && ($prefsCommSendLimitDaily !== null)) ? 1 : 0;
@@ -462,6 +464,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 				'prefsCommunications' => $prefsCommunications,
 				'prefsCommSendLimitHourly' => $prefsCommSendLimitHourly,
 				'prefsCommSendLimitDaily' => $prefsCommSendLimitDaily,
+				'prefsCommMailingAddress' => $prefsCommMailingAddress,
 			);
 
 		}

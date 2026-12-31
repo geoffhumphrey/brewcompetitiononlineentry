@@ -6307,6 +6307,26 @@ if (!check_update("prefsCommSendLimitDaily", $prefix."preferences")) {
 	}
 }
 
+if (!check_update("prefsCommMailingAddress", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsCommMailingAddress` TEXT NULL DEFAULT NULL COMMENT 'Physical postal address appended to Promotional Communications Center sends (CAN-SPAM); required before a Promotional send is allowed.' AFTER `prefsCommSendLimitDaily`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications Center mailing address preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications Center mailing address column NOT added to the preferences table.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("brewerCommOptOut", $prefix."brewer")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `brewerCommOptOut` CHAR(1) NULL DEFAULT NULL COMMENT 'Y = opted out of all Communications Center messages' AFTER `brewerStaff`;", $prefix."brewer");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications Center opt-out column to the Participants table.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications Center opt-out column NOT added to the Participants table.</li>";
+		$error_count++;
+	}
+}
+
 if (!check_setup($prefix."communications", $database)) {
 
 	$sql = sprintf("CREATE TABLE IF NOT EXISTS `%s` (
@@ -6328,6 +6348,10 @@ if (!check_setup($prefix."communications", $database)) {
 		`comm_in_process_date` int(11) DEFAULT NULL COMMENT 'Timestamp of last batch run',
 		`comm_consecutive_failures` int(11) NOT NULL DEFAULT 0,
 		`comm_flagged` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Set true after COMM_CONSECUTIVE_FAILURE_LIMIT consecutive failures; halts further processing until an admin reviews',
+		`comm_cancelled` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Set true when an admin cancels this communication''s remaining queued/failed mail_queue rows via cancel_queued',
+		`comm_created_by` int(8) DEFAULT NULL COMMENT 'chc_users.id of the admin who first created this communication (draft or send)',
+		`comm_sent_by` int(8) DEFAULT NULL COMMENT 'chc_users.id of the admin who most recently triggered a real send of this communication',
+		`comm_purpose` enum('transactional','promotional') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'transactional' COMMENT 'CAN-SPAM classification - Promotional requires prefsCommMailingAddress to be configured and gets it appended to the email footer',
 		PRIMARY KEY (`id`)
 		) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;", $prefix."communications");
 	$result = $db_conn->rawQuery($sql);
@@ -6338,6 +6362,83 @@ if (!check_setup($prefix."communications", $database)) {
 	}
 
 }
+
+// The four columns below were added to the Communications table after its initial release
+// within this same 3.3.0 cycle - the CREATE TABLE above already includes them for a brand-new
+// table, but an install that already ran the block above on an earlier build needs these
+// backfilled via ALTER instead.
+if (!check_update("comm_cancelled", $prefix."communications")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `comm_cancelled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Set true when an admin cancels this communication''s remaining queued/failed mail_queue rows via cancel_queued' AFTER `comm_flagged`;", $prefix."communications");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications cancelled flag.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications cancelled flag column NOT added.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("comm_created_by", $prefix."communications")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `comm_created_by` INT(8) NULL DEFAULT NULL COMMENT 'chc_users.id of the admin who first created this communication (draft or send)' AFTER `comm_cancelled`;", $prefix."communications");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications created-by attribution column.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications created-by column NOT added.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("comm_sent_by", $prefix."communications")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `comm_sent_by` INT(8) NULL DEFAULT NULL COMMENT 'chc_users.id of the admin who most recently triggered a real send of this communication' AFTER `comm_created_by`;", $prefix."communications");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications sent-by attribution column.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications sent-by column NOT added.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("comm_purpose", $prefix."communications")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `comm_purpose` ENUM('transactional','promotional') NOT NULL DEFAULT 'transactional' COMMENT 'CAN-SPAM classification - Promotional requires prefsCommMailingAddress to be configured and gets it appended to the email footer' AFTER `comm_sent_by`;", $prefix."communications");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Communications purpose classification column.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Communications purpose classification column NOT added.</li>";
+		$error_count++;
+	}
+}
+
+// Aligns the scoresheet-viewing token (evalToken) across every judge's evaluation
+// row for the same entry, including archived competitions - needed because, before
+// this version, each judge's row could end up with its own separate (or missing)
+// token instead of sharing one per entry. eval_token_for_entry() (lib/common.lib.php)
+// is the same function the live Comms Center link-building and scoresheet-submission
+// paths call going forward, so this one-time pass and that ongoing lazy path share
+// one reconciliation rule rather than risking two definitions drifting apart.
+$v3300_eval_token_aligned = 0;
+
+$v3300_eval_token_tables = array($prefix."evaluation");
+foreach ($archive_suffixes as $v3300_eval_token_suffix) {
+	$v3300_eval_token_archived = $prefix."evaluation_".$v3300_eval_token_suffix;
+	if (table_exists($v3300_eval_token_archived)) $v3300_eval_token_tables[] = $v3300_eval_token_archived;
+}
+
+foreach ($v3300_eval_token_tables as $v3300_eval_token_table) {
+
+	if (!table_exists($v3300_eval_token_table)) continue;
+
+	$sql = sprintf("SELECT eid, COUNT(*) AS n, COUNT(DISTINCT NULLIF(evalToken,'')) AS distinct_tokens, SUM(evalToken IS NULL OR evalToken = '') AS blanks FROM `%s` WHERE eid IS NOT NULL GROUP BY eid HAVING (distinct_tokens > 1) OR ((blanks > 0) AND (blanks < n));", $v3300_eval_token_table);
+	$rows_eval_token_mismatch = $db_conn->rawQuery($sql);
+
+	if (!empty($rows_eval_token_mismatch)) {
+		foreach ($rows_eval_token_mismatch as $row_eval_token_mismatch) {
+			eval_token_for_entry($row_eval_token_mismatch['eid'], $v3300_eval_token_table);
+			$v3300_eval_token_aligned++;
+		}
+	}
+
+}
+
+if ($v3300_eval_token_aligned > 0) $v3300_update .= "<li>Aligned the scoresheet-viewing token across every judge's evaluation of the same entry for ".$v3300_eval_token_aligned." entr".(($v3300_eval_token_aligned == 1) ? "y" : "ies")." (including archived competitions where applicable).</li>";
 
 if (!check_setup($prefix."mail_queue", $database)) {
 

@@ -115,9 +115,26 @@ if ((isset($_SESSION['loginUsername'])) && ($token == "default")) {
 
 }
 elseif ($token != "default") {
+
 	if ((empty($row_eval['evalToken'])) || ($token != $row_eval['evalToken'])) {
 		$eval_access_denied = TRUE;
 	}
+
+	// A valid token is anonymous by design (e.g. an emailed results link) - it must still
+	// respect the same early-release gate the logged-in-owner branch applies just above,
+	// or a link sent out ahead of time would let its recipient see results before release.
+	else {
+
+		$eval_scoresheets_released = (($_SESSION['prefsDisplayScoresheets'] == "Y") && (judging_winner_display($_SESSION['prefsScoresheetDelay'])));
+		$eval_winners_released = (($_SESSION['prefsDisplayWinners'] == "Y") && (judging_winner_display($_SESSION['prefsWinnerDelay'])));
+
+		if ((!$eval_scoresheets_released) && (!$eval_winners_released)) {
+			$eval_access_denied = TRUE;
+			$eval_release_pending = TRUE;
+		}
+
+	}
+
 }
 else {
 	$eval_access_denied = TRUE;

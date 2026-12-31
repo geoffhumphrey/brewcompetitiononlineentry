@@ -73,12 +73,16 @@ if (($action == "edit") && ($id > 0)) {
         // and drives the "still queued" banner's wording specifically, which doesn't apply once
         // Halted (that case gets its own red banner above instead).
         $comm_is_queued = (!empty($pending_queue_by_comm[(int)$comm_row['id']])) && ($comm_row['comm_flagged'] != 1);
+        // Same "Sent" condition the Manage list's Status column uses (its final else branch) -
+        // a communication that fully went out is done, not editable/re-sendable, same spirit as
+        // the Halted/Queued locks just below.
+        $comm_is_sent = ($comm_row['comm_flagged'] != 1) && ($comm_row['comm_draft'] != 1) && ($comm_row['comm_in_process'] != 1) && (empty($pending_queue_by_comm[(int)$comm_row['id']])) && ($comm_row['comm_cancelled'] != 1);
         // The Compose form itself must stay locked for BOTH cases though - a Halted communication
         // left editable would let Send Now bypass Unflag-and-Resume, re-resolving the audience
         // fresh while the original halted batch's never-attempted recipients stay sitting in
         // mail_queue, now unflagged and eligible to drain on their own - any recipient in both
         // sets would then be emailed twice.
-        $comm_is_locked = ($comm_is_queued) || ($comm_row['comm_flagged'] == 1);
+        $comm_is_locked = ($comm_is_queued) || ($comm_row['comm_flagged'] == 1) || ($comm_is_sent);
     }
 }
 
@@ -120,10 +124,39 @@ foreach ($group_labels as $group_key => $group_label) {
 
 $comm_send_limit_hourly = isset($_SESSION['prefsCommSendLimitHourly']) ? (int)$_SESSION['prefsCommSendLimitHourly'] : null;
 $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SESSION['prefsCommSendLimitDaily'] : null;
+$comm_mailing_address_configured = !empty($_SESSION['prefsCommMailingAddress']);
+
+// comm_created_by/comm_sent_by store chc_users.id, not a display name - one lookup query here
+// (shared by both the Edit view and the Manage list below) instead of one per row. Every admin
+// account has a 1:1 chc_brewer row keyed by uid == chc_users.id (confirmed via
+// includes/logincheck.inc.php, which keeps brewerEmail in sync with user_name on every login),
+// so the brewer record's First/Last name is used for display rather than the admin's user_name
+// (which is actually just their login email). Falls back to that email if a brewer row exists
+// but has no name on file, or is simply skipped (isset() checks below) if no brewer row exists
+// at all for an older/edge-case account.
+$comm_admin_names = array();
+$rows_users = $db_conn->get($users_db_table, null, "id");
+if ($rows_users) {
+    $comm_admin_ids = array();
+    foreach ($rows_users as $row_user) $comm_admin_ids[] = (int)$row_user['id'];
+    if (!empty($comm_admin_ids)) {
+        $db_conn->where('uid', $comm_admin_ids, 'in');
+        $rows_brewer = $db_conn->get($brewer_db_table, null, "uid, brewerFirstName, brewerLastName, brewerEmail");
+        if ($rows_brewer) {
+            foreach ($rows_brewer as $row_brewer) {
+                $admin_display_name = trim(($row_brewer['brewerFirstName'] ?? '').' '.($row_brewer['brewerLastName'] ?? ''));
+                $comm_admin_names[(int)$row_brewer['uid']] = ($admin_display_name !== '') ? $admin_display_name : $row_brewer['brewerEmail'];
+            }
+        }
+    }
+}
 
 ?>
 
-<?php if (!empty($comm_stale_queue)) { ?>
+<?php // Only on the Manage (default) list - the Compose/Edit view (action=edit, which also
+// covers "add" via id=0) gets its own dedicated locked/queued banners instead, so this modal
+// would otherwise pop up on top of someone actively composing or editing a message. ?>
+<?php if ((!empty($comm_stale_queue)) && ($action != "edit")) { ?>
 <div class="modal fade" id="staleQueueModal" tabindex="-1" role="dialog" aria-labelledby="staleQueueModalLabel">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -173,6 +206,14 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
 
     <h2><?php echo ($comm_row) ? "Edit Communication" : "Compose"; ?></h2>
 
+    <?php if ($comm_row) { ?>
+    <p class="text-muted">
+        <?php if (isset($comm_admin_names[(int)$comm_row['comm_created_by']])) { ?>Created by <?php echo h($comm_admin_names[(int)$comm_row['comm_created_by']]); ?><?php } ?>
+        <?php if ((isset($comm_admin_names[(int)$comm_row['comm_sent_by']])) && ((int)$comm_row['comm_sent_by'] !== (int)$comm_row['comm_created_by'])) { ?> &middot; Last sent by <?php echo h($comm_admin_names[(int)$comm_row['comm_sent_by']]); ?><?php } ?>
+        &middot; <?php echo ($comm_row['comm_purpose'] == 'promotional') ? "Promotional" : "Transactional"; ?>
+    </p>
+    <?php } ?>
+
     <?php if (isset($_GET['confirm_count'])) { ?>
     <div class="alert alert-warning">
         <span class="fa fa-exclamation-triangle"></span> This communication was saved as a draft. You are about to email <strong><?php echo (int)$_GET['confirm_count']; ?> people</strong> - review the audience below, then click <strong>Send Now</strong> again to confirm.
@@ -201,6 +242,12 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
     </div>
     <?php } ?>
 
+    <?php if (($comm_row) && ($comm_is_sent)) { ?>
+    <div class="alert alert-info">
+        <span class="fa fa-check-circle"></span> This communication has already been sent and can no longer be edited. Use <strong>Duplicate</strong> from the Communications Center list to send a similar message.
+    </div>
+    <?php } ?>
+
     <form data-toggle="validator" role="form" class="form-horizontal" method="post" action="<?php echo h($process_url); ?>&amp;filter=save_draft" novalidate>
         <input type="hidden" name="user_session_token" value="<?php echo $csrf_token; ?>">
         <input type="hidden" name="comm_id" value="<?php echo ($comm_row) ? (int)$comm_row['id'] : 0; ?>">
@@ -221,6 +268,24 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
             <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
                 <input class="form-control" id="comm_reply_to" name="comm_reply_to" type="email" maxlength="255" value="<?php echo ($comm_row) ? h((string)$comm_row['comm_reply_to']) : ''; ?>" placeholder="Leave blank to use the sending address">
                 <div class="help-block">Optional. Replies go here <strong>instead</strong> of the originating address as entered in your site preferences (<?php echo $_SESSION['prefsEmailFrom']; ?>).</div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Purpose</label>
+            <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+                <div class="input-group">
+                    <label class="radio-inline">
+                        <input type="radio" name="comm_purpose" value="transactional" <?php if ((!$comm_row) || ($comm_row['comm_purpose'] != "promotional")) echo "checked"; ?>> Transactional
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="comm_purpose" value="promotional" <?php if (($comm_row) && ($comm_row['comm_purpose'] == "promotional")) echo "checked"; ?>> Promotional
+                    </label>
+                </div>
+                <div class="help-block">Choose <strong>Transactional</strong> for service messages tied to this competition (judging assignments, results, entry confirmations, schedule changes). Choose <strong>Promotional</strong> for marketing, sponsor content, or solicitations.</div>
+                <div class="alert alert-warning" id="comm_promo_address_warning" style="display:none; margin-top:10px; margin-bottom:0;">
+                    <span class="fa fa-exclamation-triangle"></span> A mailing address must be configured in <a href="<?php echo h($base_url); ?>index.php?section=admin&amp;go=preferences&amp;action=email#comm-center-section">Site Preferences</a> before this can be sent as a Promotional communication.
+                </div>
             </div>
         </div>
 
@@ -372,6 +437,7 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
             <input type="hidden" name="comm_message" id="comm_preview_field_message">
             <input type="hidden" name="comm_signature" id="comm_preview_field_signature">
             <input type="hidden" name="comm_send_mode" id="comm_preview_field_send_mode">
+            <input type="hidden" name="comm_purpose" id="comm_preview_field_purpose">
             <input type="hidden" name="comm_preview_recipient_id" id="comm_preview_field_recipient_id">
             <span id="comm_preview_field_blocks_container"></span>
         </form>
@@ -495,9 +561,18 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
         if (commSendLimitDaily !== null) hardCap = (hardCap === null) ? commSendLimitDaily : Math.min(hardCap, commSendLimitDaily);
         var hardCapLabel = (hardCap !== null) && (hardCap === commSendLimitHourly) ? "hourly" : "daily";
 
+        // Mirrors the server-side Promotional-without-an-address block in
+        // process_communications.inc.php - same reasoning as the BCC hard-cap mirror above, so
+        // the admin finds out the moment they pick Promotional rather than only after clicking
+        // Send Now.
+        var commMailingAddressConfigured = <?php echo json_encode($comm_mailing_address_configured); ?>;
+        var purposeRadios = document.getElementsByName('comm_purpose');
+        var promoAddressWarningBox = document.getElementById('comm_promo_address_warning');
+
         var groupCheckboxes = document.querySelectorAll('.comm-group-checkbox');
         var warningBox = document.getElementById('comm_bcc_limit_warning');
         var sendNowBtn = document.getElementById('comm_send_now_btn');
+        var sendSubmitBtn = document.getElementById('comm_send_submit');
 
         // Same animate=false-on-initial-load/true-on-user-change split as updateBlocksVisibility
         // above - the warning should only ever fade, never pop in/out, so it has to know whether
@@ -522,12 +597,28 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
                 else { if (animate) $(warningBox).fadeOut('fast'); else $(warningBox).hide(); }
             }
 
-            if (sendNowBtn) sendNowBtn.disabled = commIsLocked || exceeds;
+            var isPromotional = false;
+            for (var p = 0; p < purposeRadios.length; p++) {
+                if (purposeRadios[p].checked && purposeRadios[p].value === 'promotional') isPromotional = true;
+            }
+            var needsAddress = isPromotional && !commMailingAddressConfigured;
+
+            if (promoAddressWarningBox) {
+                if (needsAddress) { if (animate) $(promoAddressWarningBox).fadeIn('fast'); else $(promoAddressWarningBox).show(); }
+                else { if (animate) $(promoAddressWarningBox).fadeOut('fast'); else $(promoAddressWarningBox).hide(); }
+            }
+
+            // Both gates are folded into one assignment so neither can clobber the other's
+            // disabled state (same reasoning as the commIsLocked comment above).
+            var isDisabled = commIsLocked || exceeds || needsAddress;
+            if (sendNowBtn) sendNowBtn.disabled = isDisabled;
+            if (sendSubmitBtn) sendSubmitBtn.disabled = isDisabled;
 
         }
 
         for (var m = 0; m < groupCheckboxes.length; m++) groupCheckboxes[m].addEventListener('change', function() { updateBccLimitWarning(true); });
         for (var n = 0; n < sendModeRadios.length; n++) sendModeRadios[n].addEventListener('change', function() { updateBccLimitWarning(true); });
+        for (var q = 0; q < purposeRadios.length; q++) purposeRadios[q].addEventListener('change', function() { updateBccLimitWarning(true); });
         updateBccLimitWarning(false);
     })();
     </script>
@@ -541,6 +632,7 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
         var recipientSelect = document.getElementById('comm_preview_recipient_select');
         var blocksContainer = document.getElementById('comm_preview_field_blocks_container');
         var sendModeRadios = document.getElementsByName('comm_send_mode');
+        var purposeRadios = document.getElementsByName('comm_purpose');
         if (!previewBtn || !previewForm) return;
 
         var csrfToken = <?php echo json_encode($csrf_token); ?>;
@@ -569,6 +661,13 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
                 if (sendModeRadios[i].checked && sendModeRadios[i].value === 'bcc') isBcc = true;
             }
             document.getElementById('comm_preview_field_send_mode').value = isBcc ? 'bcc' : 'individual';
+
+            var isPromotional = false;
+            for (var p = 0; p < purposeRadios.length; p++) {
+                if (purposeRadios[p].checked && purposeRadios[p].value === 'promotional') isPromotional = true;
+            }
+            document.getElementById('comm_preview_field_purpose').value = isPromotional ? 'promotional' : 'transactional';
+
             document.getElementById('comm_preview_field_recipient_id').value = recipientId || '';
 
             if (blocksContainer) {
@@ -750,6 +849,7 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
                     null,
                     null,
                     null,
+                    null,
                     { "asSorting": [  ] }
                     ]
                 } );
@@ -762,11 +862,17 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
                 <th>Status</th>
                 <th>Recipients</th>
                 <th>Date</th>
+                <th>Initiated By</th>
                 <th>Actions</th>
             </tr>
         </thead>
         <tbody>
             <?php foreach ($all_comms as $comm) { ?>
+            <?php
+                // Same "Sent" condition as the Status column's own final else branch below -
+                // computed once here so the Actions column can gate the Edit link on it too.
+                $comm_is_sent = ($comm['comm_flagged'] != 1) && ($comm['comm_draft'] != 1) && ($comm['comm_in_process'] != 1) && (empty($pending_queue_by_comm[(int)$comm['id']])) && ($comm['comm_cancelled'] != 1);
+            ?>
             <tr>
                 <td><?php echo h($comm['comm_title']); ?></td>
                 <td>
@@ -782,11 +888,20 @@ $comm_send_limit_daily = isset($_SESSION['prefsCommSendLimitDaily']) ? (int)$_SE
                     <?php } elseif ($comm['comm_cancelled'] == 1) { ?><span class="text-muted"><span class="fa fa-times-circle"></span> Cancelled</span>
                     <?php } else { ?><span class="text-success"><span class="fa fa-check-circle"></span> Sent</span>
                     <?php } ?>
+                    <br><small class="text-muted"><?php echo ($comm['comm_purpose'] == 'promotional') ? "Promotional" : "Transactional"; ?></small>
                 </td>
                 <td><?php echo (int)$comm['comm_in_process_count']; ?> / <?php echo (int)$comm['comm_in_process_last']; ?></td>
                 <td><?php echo h(getTimeZoneDateTime($_SESSION['prefsTimeZone'], $comm['comm_date'], $_SESSION['prefsDateFormat'], $_SESSION['prefsTimeFormat'], "short", "date-time")); ?></td>
                 <td>
-                    <a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=communications&amp;action=edit&amp;id=<?php echo (int)$comm['id']; ?>" data-toggle="tooltip" data-placement="top" title="Edit <?php echo h($comm['comm_title']); ?>"><span class="fa fa-fw fa-lg fa-pencil"></span></a>
+                    <?php if ((!empty($comm['comm_created_by'])) && (isset($comm_admin_names[(int)$comm['comm_created_by']]))) { ?><?php echo h($comm_admin_names[(int)$comm['comm_created_by']]); ?>
+                    <?php } elseif ((!empty($comm['comm_sent_by'])) && (isset($comm_admin_names[(int)$comm['comm_sent_by']]))) { ?><?php echo h($comm_admin_names[(int)$comm['comm_sent_by']]); ?>
+                    <?php } else { ?><span class="text-muted">&mdash;</span>
+                    <?php } ?>
+                </td>
+                <td>
+                    <?php if ($comm_is_sent) { ?><span class="fa fa-fw fa-lg fa-pencil text-muted" data-toggle="tooltip" data-placement="top" title="This communication has already been sent and can no longer be edited."></span>
+                    <?php } else { ?><a href="<?php echo $base_url; ?>index.php?section=admin&amp;go=communications&amp;action=edit&amp;id=<?php echo (int)$comm['id']; ?>" data-toggle="tooltip" data-placement="top" title="Edit <?php echo h($comm['comm_title']); ?>"><span class="fa fa-fw fa-lg fa-pencil"></span></a>
+                    <?php } ?>
                     <a class="hide-loader" href="<?php echo h($process_url); ?>&amp;filter=duplicate&amp;id=<?php echo (int)$comm['id']; ?>" data-toggle="tooltip" data-placement="top" title="Duplicate <?php echo h($comm['comm_title']); ?>"><span class="fa fa-fw fa-lg fa-copy"></span></a>
                     <a class="hide-loader" href="<?php echo h($process_url); ?>&amp;filter=delete&amp;id=<?php echo (int)$comm['id']; ?>" data-toggle="tooltip" data-placement="top" title="Delete <?php echo h($comm['comm_title']); ?>" data-confirm="Are you sure you want to delete <?php echo h($comm['comm_title']); ?>? This cannot be undone."><span class="fa fa-fw fa-lg fa-trash-o"></span></a>
                 </td>
