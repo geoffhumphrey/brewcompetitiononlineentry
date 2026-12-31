@@ -9,9 +9,9 @@ function stripe_api_request($secret_key, $endpoint, $parameters, $idempotency_ke
 	// dashboard can't silently change a response/webhook field shape out from
 	// under this code - matches the version already confirmed working
 	// end-to-end against a real test Checkout session (2020-08-27). The
-	// webhook endpoint's own configured API version must be kept in sync with
-	// this value in the Stripe dashboard, since webhook payload shape follows
-	// the endpoint's version, not this header.
+	// webhook endpoint's own configured API version is independent of this
+	// header and doesn't need to match it: stripe_webhook.php only reads
+	// long-stable Checkout Session fields that are unaffected by version drift.
 	$headers = array(
 		"Authorization: Bearer ".$secret_key,
 		"Content-Type: application/x-www-form-urlencoded",
