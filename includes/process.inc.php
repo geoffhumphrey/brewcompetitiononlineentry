@@ -427,6 +427,9 @@ if (((isset($_SERVER['HTTP_REFERER'])) && ($referrer['host'] == $_SERVER['SERVER
 
 	// Stripe Checkout session creation
 	elseif (($action == "stripe_checkout") && ($dbTable == "default")) include (PROCESS.'process_stripe.inc.php');
+
+	// Nano quote creation and payment check
+	elseif ((($action == "nano_checkout") || ($action == "nano_check")) && ($dbTable == "default")) include (PROCESS.'process_nano.inc.php');
 	
 	// Updates to associated entry, acct registration, judge/steward registration, and judging dates
 	elseif (($action == "dates") && ($dbTable == "default")) include (PROCESS.'process_dates.inc.php');

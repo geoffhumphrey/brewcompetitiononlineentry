@@ -487,6 +487,17 @@ if ((isset($_SERVER['HTTP_REFERER'])) && (((isset($_SESSION['loginUsername'])) &
 				'prefsTransFeeFixed' => blank_to_null(sterilize($_POST['prefsTransFeeFixed'] ?? ''))
 			);
 
+			// Nano is only enabled together with a usable address and node. Both are
+			// public values, so they are stored as they are.
+			require_once (INCLUDES.'nano_payment.inc.php');
+			$nano_address = trim($_POST['prefsNanoAddress'] ?? '');
+			$nano_node = trim($_POST['prefsNanoNode'] ?? '');
+			if (!nano_address_format_ok($nano_address)) $nano_address = '';
+			if (!filter_var($nano_node, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $nano_node) || strlen($nano_node) > 255) $nano_node = '';
+			$data_4['prefsNano'] = ((($_POST['prefsNano'] ?? 'N') === 'Y') && ($nano_address !== '') && ($nano_node !== '')) ? 'Y' : 'N';
+			$data_4['prefsNanoAddress'] = blank_to_null($nano_address);
+			$data_4['prefsNanoNode'] = blank_to_null($nano_node);
+
 			// Stripe credentials are encrypted like the SMTP password and never rendered
 			// back into the admin form. Blank fields leave any saved credentials unchanged.
 			$stripe_secret_key = trim($_POST['prefsStripeSecretKey'] ?? '');

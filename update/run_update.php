@@ -6252,6 +6252,36 @@ if (!check_update("prefsStripeWebhookSecret", $prefix."preferences")) {
 	}
 }
 
+if (!check_update("prefsNano", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsNano` CHAR(1) NULL DEFAULT 'N' AFTER `prefsStripeWebhookSecret`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Nano payment preference.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Nano payment preference NOT added.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("prefsNanoAddress", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsNanoAddress` VARCHAR(65) NULL DEFAULT NULL AFTER `prefsNano`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Nano receiving address.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Nano receiving address NOT added.</li>";
+		$error_count++;
+	}
+}
+
+if (!check_update("prefsNanoNode", $prefix."preferences")) {
+	$sql = sprintf("ALTER TABLE `%s` ADD `prefsNanoNode` VARCHAR(255) NULL DEFAULT NULL AFTER `prefsNanoAddress`;", $prefix."preferences");
+	$db_conn->rawQuery($sql);
+	if ($db_conn->getLastErrno() === 0) $v3300_update .= "<li>Added the Nano node address.</li>";
+	else {
+		$v3300_update .= "<li class=\"text-danger\">Nano node address NOT added.</li>";
+		$error_count++;
+	}
+}
+
 // Seeded with PayPal's own previous USD-table rate (3.49% + $0.49) so an
 // upgrading install's entrant-facing surcharge amount doesn't silently
 // change the moment prefsTransFeePercentage/Fixed replace the old

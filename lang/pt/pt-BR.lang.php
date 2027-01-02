@@ -2342,6 +2342,11 @@ $label_redemption_history = "Histórico de Resgates";
 $label_apply_voucher = "Aplicar Crédito do Voucher";
 $voucher_text_004 = "Deseja aplicar um crédito de voucher a esta inscrição: %s?";
 $label_pay_with_stripe = "Pague com Stripe";
+$label_pay_with_nano = "Pague com Nano (XNO)";
+$label_check_payment = "Verificar meu pagamento";
+$pay_text_035 = "Envie exatamente este valor em um único pagamento. É pelo valor que seu pagamento é associado às suas amostras.";
+$pay_text_036 = "Este valor é válido até";
+$pay_text_037 = "Depois de enviar o pagamento, clique no botão abaixo para que suas amostras sejam marcadas como pagas.";
 
 
 /**

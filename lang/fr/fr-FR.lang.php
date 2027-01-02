@@ -2355,6 +2355,11 @@ $label_redemption_history = "Historique des Échanges";
 $label_apply_voucher = "Appliquer un Crédit de Bon";
 $voucher_text_004 = "Souhaitez-vous appliquer un crédit de bon à cette inscription : %s ?";
 $label_pay_with_stripe = "Payer avec Stripe";
+$label_pay_with_nano = "Payer avec Nano (XNO)";
+$label_check_payment = "Vérifier mon paiement";
+$pay_text_035 = "Envoyez exactement ce montant en un seul paiement. C'est le montant qui permet d'associer votre paiement à vos inscriptions.";
+$pay_text_036 = "Ce montant est valable jusqu'au";
+$pay_text_037 = "Après avoir envoyé le paiement, sélectionnez le bouton ci-dessous pour que vos inscriptions soient marquées comme payées.";
 
 
 /**

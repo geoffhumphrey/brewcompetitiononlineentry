@@ -2275,6 +2275,11 @@ $label_redemption_history = "Historie Uplatnění";
 $label_apply_voucher = "Uplatnit Kredit Poukazu";
 $voucher_text_004 = "Chcete uplatnit kredit poukazu pro tento příspěvek: %s?";
 $label_pay_with_stripe = "Uhradit přes Stripe";
+$label_pay_with_nano = "Uhradit přes Nano (XNO)";
+$label_check_payment = "Zkontrolovat platbu";
+$pay_text_035 = "Pošlete přesně tuto částku jednou platbou. Podle částky se platba přiřadí k vašim vzorkům.";
+$pay_text_036 = "Tato částka platí do";
+$pay_text_037 = "Po odeslání platby klikněte na tlačítko níže, aby byly vaše vzorky označeny jako uhrazené.";
 
 
 /**
