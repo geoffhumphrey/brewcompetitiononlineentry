@@ -517,6 +517,7 @@ if ((isset($_SERVER['HTTP_REFERER'])) && ((isset($_SESSION['loginUsername'])) &&
 				$_SESSION['prefsPaypal'] = $row_prefs['prefsPaypal'];
 				$_SESSION['prefsPaypalAccount'] = $row_prefs['prefsPaypalAccount'];
 				$_SESSION['prefsStripe'] = $row_prefs['prefsStripe'] ?? "N";
+				$_SESSION['prefsNano'] = $row_prefs['prefsNano'] ?? "N";
 				$_SESSION['prefsCurrency'] = $row_prefs['prefsCurrency'];
 				$_SESSION['prefsCash'] = $row_prefs['prefsCash'];
 				$_SESSION['prefsCheck'] = $row_prefs['prefsCheck'];

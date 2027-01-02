@@ -2354,6 +2354,11 @@ $label_redemption_history = "Historial de Redenciones";
 $label_apply_voucher = "Aplicar Crédito de Vale";
 $voucher_text_004 = "¿Desea aplicar un crédito de vale a esta inscripción: %s?";
 $label_pay_with_stripe = "Pagar con Stripe";
+$label_pay_with_nano = "Pagar con Nano (XNO)";
+$label_check_payment = "Verificar mi pago";
+$pay_text_035 = "Envía exactamente esta cantidad en un solo pago. La cantidad permite asociar tu pago con tus inscripciones.";
+$pay_text_036 = "Esta cantidad es válida hasta";
+$pay_text_037 = "Después de enviar el pago, selecciona el botón de abajo para que tus inscripciones se marquen como pagadas.";
 
 
 /**

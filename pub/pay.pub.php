@@ -44,12 +44,24 @@ $page_info5 = "";
 $page_info6 = "";
 $header1_7 = "";
 $page_info7 = "";
+$header2_8 = "";
+$page_info8 = "";
 $return_entries = "";
 $entries = "";
 
 if (!empty($_SESSION['stripe_error'])) {
 	echo "<div class=\"alert alert-danger\">".h($_SESSION['stripe_error'])."</div>";
 	unset($_SESSION['stripe_error']);
+}
+
+if (!empty($_SESSION['nano_success'])) {
+	echo "<div class=\"alert alert-success\">".h($_SESSION['nano_success'])."</div>";
+	unset($_SESSION['nano_success']);
+}
+
+if (!empty($_SESSION['nano_error'])) {
+	echo "<div class=\"alert alert-warning\">".h($_SESSION['nano_error'])."</div>";
+	unset($_SESSION['nano_error']);
 }
 
 $header1_0 .= "<a name=\"pay-fees\"></a><h2>".$label_pay."</h2>";
@@ -210,6 +222,46 @@ else {
 			$page_info5 .= "</form>";
 		}
 
+		if (($_SESSION['prefsNano'] ?? "N") == "Y") {
+
+			require_once (INCLUDES.'nano_payment.inc.php');
+			$nano_quotes = nano_pending_quotes($db_conn, $prefix."payments", (int) $_SESSION['user_id']);
+			$nano_quote = NULL;
+			foreach ($nano_quotes as $quote) {
+				if ($quote['expires'] > time()
+					&& $quote['payment_entries'] === rtrim($return_entries,'-')
+					&& number_format((float) $quote['payment_gross'],2,'.','') === number_format($total_to_pay_user,2,'.','')) {
+					$nano_quote = $quote;
+					break;
+				}
+			}
+
+			$nano_form = "<form role=\"form\" class=\"mb-3\" action=\"".$base_url."includes/process.inc.php?section=pay&amp;action=%s\" method=\"post\">";
+			$nano_form .= "<input type=\"hidden\" name=\"user_session_token\" value=\"".h($_SESSION['user_session_token'] ?? '')."\">";
+			$nano_form .= "<button type=\"submit\" class=\"btn btn-primary\">%s</button>";
+			$nano_form .= "</form>";
+
+			$header2_8 .= "<a name=\"nano-payment\"></a><h3>Nano (XNO)</h3>";
+
+			if ($nano_quote) {
+				$nano_address = $_SESSION['prefsNanoAddress'];
+				$nano_uri = "nano:".$nano_address."?amount=".nano_raw($nano_quote['micro']);
+				$page_info8 .= sprintf("<p>%s</p>",$pay_text_035);
+				$page_info8 .= "<div class=\"d-inline-block bg-white p-3 mb-3\" id=\"nano-qr\" data-uri=\"".h($nano_uri)."\"></div>";
+				$page_info8 .= "<p><strong class=\"text-primary-emphasis\">".nano_display($nano_quote['micro'])." XNO</strong> (".$currency_symbol.number_format($total_to_pay_user,2).")<br><code class=\"text-break\">".h($nano_address)."</code></p>";
+				$page_info8 .= sprintf("<p>%s %s.</p>",$pay_text_036,getTimeZoneDateTime($_SESSION['prefsTimeZone'],$nano_quote['expires'],$_SESSION['prefsDateFormat'],$_SESSION['prefsTimeFormat'],"short","date-time-no-gmt"));
+				$page_info8 .= "<p><a class=\"btn btn-primary hide-loader\" href=\"".h($nano_uri)."\">".$label_pay_with_nano."</a></p>";
+				$page_info8 .= sprintf("<p>%s</p>",$pay_text_037);
+				$page_info8 .= "<script src=\"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js\" integrity=\"sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==\" crossorigin=\"anonymous\" referrerpolicy=\"no-referrer\"></script>";
+				$page_info8 .= "<script>(function () { var box = document.getElementById('nano-qr'); if (window.QRCode) new QRCode(box, { text: box.dataset.uri, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M }); })();</script>";
+			}
+
+			else $page_info8 .= sprintf($nano_form,"nano_checkout",$label_pay_with_nano);
+
+			if (!empty($nano_quotes)) $page_info8 .= sprintf($nano_form,"nano_check",$label_check_payment);
+
+		}
+
 	}
 
 	if (($row_brewer['brewerDiscount'] != "Y") && ($_SESSION['contestEntryFeePassword'] != "") && ((($total_entry_fees_user > 0) && ($total_entry_fees_user != $total_paid_entry_fees_user)))) {
@@ -254,6 +306,8 @@ else {
 		echo $page_info4;
 		echo $header2_5;
 		echo $page_info5;
+		echo $header2_8;
+		echo $page_info8;
 		echo $header1_1;
 		echo $page_info1;
 		echo $header1_2;

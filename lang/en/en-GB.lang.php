@@ -2339,6 +2339,11 @@ $label_redemption_history = "Redemption History";
 $label_apply_voucher = "Apply Voucher Credit";
 $voucher_text_004 = "Do you wish to apply a voucher credit for this entry: %s?";
 $label_pay_with_stripe = "Pay with Stripe";
+$label_pay_with_nano = "Pay with Nano (XNO)";
+$label_check_payment = "Check My Payment";
+$pay_text_035 = "Send exactly this amount in a single payment. The amount is how your payment is matched to your entries.";
+$pay_text_036 = "This amount is valid until";
+$pay_text_037 = "After sending the payment, select the button below to have your entries marked as paid.";
 
 
 /**

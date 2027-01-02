@@ -2336,6 +2336,11 @@ $label_redemption_history = "Beváltási Előzmények";
 $label_apply_voucher = "Kupon Kredit Alkalmazása";
 $voucher_text_004 = "Szeretné alkalmazni a kupon kreditet ehhez a bejegyzéshez: %s?";
 $label_pay_with_stripe = "Fizetés Stripe-pal";
+$label_pay_with_nano = "Fizetés Nanóval (XNO)";
+$label_check_payment = "Fizetés ellenőrzése";
+$pay_text_035 = "Pontosan ezt az összeget küldje el egyetlen fizetéssel. A fizetést az összeg alapján rendeljük a nevezéseihez.";
+$pay_text_036 = "Az összeg érvényessége:";
+$pay_text_037 = "A fizetés elküldése után válassza az alábbi gombot, hogy nevezései kifizetettként legyenek megjelölve.";
 
 
 /**

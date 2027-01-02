@@ -744,6 +744,7 @@ $(document).ready(function(){
     $("#helpBlock-payPalIPN1").hide();
     $("#paypal-payment").hide();
     $("#stripe-payment").hide();
+    $("#nano-payment").hide();
     $("#checks-payment").hide();
 
     <?php if ($row_prefs['prefsPaypal'] == "Y") { ?>
@@ -769,6 +770,17 @@ $(document).ready(function(){
     $("input[name$='prefsStripe']").click(function() {
         if ($(this).val() == "Y") $("#stripe-payment").show("fast");
         else $("#stripe-payment").hide("fast");
+    });
+
+    <?php if (($row_prefs['prefsNano'] ?? "N") == "Y") { ?>
+        $("#nano-payment").show("fast");
+        $("#prefsNanoAddress, #prefsNanoNode").prop("required", true);
+    <?php } ?>
+
+    $("input[name='prefsNano']").click(function() {
+        if ($(this).val() == "Y") $("#nano-payment").show("fast");
+        else $("#nano-payment").hide("fast");
+        $("#prefsNanoAddress, #prefsNanoNode").prop("required", $(this).val() == "Y");
     });
 
     <?php if ($row_prefs['prefsPaypalIPN'] == "1") { ?>
@@ -2737,6 +2749,40 @@ if ((strpos($section, "step") === FALSE) && ($row_style_type)) {
             <div class="help-block">
                 <p><?php if (!empty($row_prefs['prefsStripeWebhookSecret'])) echo "<i class=\"fa fa-fw fa-check-circle text-success\"></i> <strong class=\"text-success\">A webhook signing secret is already saved.</strong> Payments are confirmed only after a valid signed webhook is received. "; else echo "<i class=\"fa fa-fw fa-exclamation-circle text-warning\"></i> <strong class=\"text-warning\">No webhook signing secret is found.</strong> This is a critical component &ndash; payments can only be confirmed after a valid signed webhook is received. "; ?></p>
                 <p>Configure a Stripe webhook for <strong><?php echo h($base_url); ?>stripe_webhook.php</strong> and enable the <code>checkout.session.completed</code> event. Add the Webhook Signing Secret code here.</p>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="form-group">
+    <label for="prefsNano" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Nano (XNO) for Payment</label>
+    <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+        <div class="input-group">
+            <label class="radio-inline">
+                <input type="radio" name="prefsNano" value="Y" id="prefsNano_0" <?php if (($row_prefs['prefsNano'] ?? "N") == "Y") echo "CHECKED"; ?> />Enable
+            </label>
+            <label class="radio-inline">
+                <input type="radio" name="prefsNano" value="N" id="prefsNano_1" <?php if (($row_prefs['prefsNano'] ?? "N") != "Y") echo "CHECKED"; ?> />Disable
+            </label>
+        </div>
+    </div>
+</div>
+<div id="nano-payment">
+    <div class="form-group">
+        <label for="prefsNanoAddress" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Nano Address</label>
+        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+            <input class="form-control" id="prefsNanoAddress" name="prefsNanoAddress" type="text" value="<?php echo h($row_prefs['prefsNanoAddress'] ?? ''); ?>" pattern="(nano|xrb)_[13][13-9a-km-uw-z]{59}" maxlength="65" autocomplete="off" placeholder="nano_...">
+            <div class="help-block">
+                Payments go directly to this address in the competition's own wallet. Only enter the public address. BCOE&amp;M never needs the wallet's seed or private key.
+            </div>
+        </div>
+    </div>
+    <div class="form-group">
+        <label for="prefsNanoNode" class="col-lg-2 col-md-3 col-sm-4 col-xs-12 control-label">Nano Node URL</label>
+        <div class="col-lg-6 col-md-6 col-sm-8 col-xs-12">
+            <input class="form-control" id="prefsNanoNode" name="prefsNanoNode" type="url" value="<?php echo h($row_prefs['prefsNanoNode'] ?? ''); ?>" maxlength="255" placeholder="https://">
+            <div class="help-block">
+                <p>The RPC address of the Nano node used to confirm payments. This can be your own node or a public one you trust, for example <code>https://rainstorm.city/api</code>.</p>
+                <p>The entry fee is converted to XNO at the current CoinGecko rate when the entrant chooses Nano. The checkout fee above is not added, since a Nano transfer has no fee.</p>
             </div>
         </div>
     </div>
